@@ -29,12 +29,6 @@
 
 在发布后的网页点「写祝福」，填写收件人和一至四行祝福，再点「复制专属链接」。请将完整网址连同井号后的部分一起发送。任何拿到链接的人都能读到这些文字，请避免填写敏感信息。
 
-## 发布到 GitHub Pages
-
-1. 在仓库的 **Settings → Pages** 中选择 **Deploy from a branch**。
-2. 选择含项目文件的分支（通常为 `main`）和 **/docs**，点击 **Save**。
-3. 部署完成后，在 Pages 设置页点击 **Visit site**。可以把网址填入仓库 **About** 的 **Website** 栏，方便访客体验。
-
 已提交构建好的静态网页，可以直接发布。参阅 [GitHub Pages 发布源配置](https://docs.github.com/zh/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。
 
 ## 开发与修改
