@@ -1,196 +1,263 @@
-// Shared projection and point sprites for both renderers. Based on scene.py (MIT).
-const colors=['#ff538c','#ff90b8','#ffd3df','#fff2e9','#cc91ff','#ffd28b','#fff5bc','#fffaff','#fc6eac'];
-const rgb=colors.map(s=>[1,3,5].map(n=>parseInt(s.slice(n,n+2),16)/255));
-function gpu(cv){
-  const g=cv.getContext('webgl',{alpha:true,depth:false,stencil:false,antialias:false,preserveDrawingBuffer:false,powerPreference:'low-power'});
-  if(!g)throw Error('No WebGL');
-  const program=g.createProgram();
-  function compile(type,code){
-    const s=g.createShader(type);g.shaderSource(s,code);g.compileShader(s);
-    if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));
-    g.attachShader(program,s);g.deleteShader(s);
+// Static buffers stay on the GPU. Only view, clock and gesture uniforms change.
+const vertexSource=`
+precision highp float;
+attribute vec4 pos;
+attribute vec4 heart;
+uniform vec4 heartView; // cos, sin, diameter, altitude
+uniform float power;
+attribute vec4 colorPhase;
+attribute vec2 styleU;
+uniform vec4 camera; // center, top, size, sprite scaling
+uniform vec4 clip;   // x and y projection, pixel density, density compensation
+uniform vec3 anim;   // time, intro, morph
+uniform vec4 spin;   // tree and disk
+uniform int kind;
+varying mediump vec3 tint;
+varying mediump float shape;
+void main(){
+  float x=pos.x, y=pos.y, z=pos.z, phase=colorPhase.w, t=anim.x, start=anim.y;
+  float u=styleU.y, s=anim.z, light=1.;
+  shape=styleU.x;
+  float wave=.5+.5*sin(t*(1.5+phase*.55)+phase*7.);
+  float pulse=.63+.53*wave;
+  if(shape>.5 && shape<1.5)pulse=.065+1.31*wave*wave*wave*wave;
+  vec2 axis=spin.xy;
+  if(kind==4){
+    axis=spin.zw;
+    float f=smoothstep(.08+u*.99,.62+u*1.67,start);
+    x*=f;z*=f;light=f;
+  }else if(kind==3){
+    float f=smoothstep(5.22,5.98,start);
+    x*=f;y=y*f-.079;axis=vec2(1.,0.);light=f;
+  }else if(kind==6){
+    float life=fract(t*.157+pos.y);
+    x*=1.-.76*life;z*=1.-.76*life;y=1.111-life*(.24+.78*u);
+    light=4.*life*(1.-life)*smoothstep(.88,2.05,start)*(1.-s);
   }
-  compile(g.VERTEX_SHADER,`attribute vec4 point;attribute vec4 color;
-    uniform vec3 view;varying lowp vec4 tint;varying mediump float kind;
-    void main(){gl_Position=vec4(point.xy*view.xy+vec2(-1.,1.),0.,1.);
-    gl_PointSize=max(1.,point.z*view.z);kind=point.w;tint=color;}`);
-  compile(g.FRAGMENT_SHADER,`precision mediump float;
-    varying lowp vec4 tint;varying mediump float kind;
-    void main(){vec2 p=abs(2.*gl_PointCoord-1.);float d=dot(p,p);
-    float a=exp(-d*6.)*.30+exp(-d*33.);
-    if(kind>1.5)a=exp(-d*4.5)*.58;
-    else if(kind>.5){float crossLight=pow(max(0.,1.-sqrt(p.x)-sqrt(p.y)),2.);
-      a=exp(-d*7.)*.13+exp(-d*158.)+crossLight*2.5;}
-    gl_FragColor=vec4(tint.rgb,min(1.,a*tint.a));}`);
-  g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error('Shader link');
-  g.useProgram(program);g.enable(g.BLEND);g.blendFuncSeparate(g.SRC_ALPHA,g.ONE,g.ONE,g.ONE_MINUS_SRC_ALPHA);
-  const data=new Float32Array(8*50000),buf=g.createBuffer(),view=g.getUniformLocation(program,'view');
-  g.bindBuffer(g.ARRAY_BUFFER,buf);g.bufferData(g.ARRAY_BUFFER,data.byteLength,g.DYNAMIC_DRAW);
-  ['point','color'].forEach((n,i)=>{const id=g.getAttribLocation(program,n);g.enableVertexAttribArray(id);g.vertexAttribPointer(id,4,g.FLOAT,false,32,i*16)});
-  let p=0;
-  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()},{once:true});
-  return {
-    start(){p=0;g.viewport(0,0,cv.width,cv.height);g.uniform3f(view,2/W,-2/H,scale);g.clear(g.COLOR_BUFFER_BIT)},
-    dot(x,y,r,col,a,k=0){
-      if(a<.006)return;const v=rgb[col];
-      data[p++]=x;data[p++]=y;data[p++]=r;data[p++]=k;
-      data[p++]=v[0];data[p++]=v[1];data[p++]=v[2];data[p++]=a
-    },
-    end(){g.bufferSubData(g.ARRAY_BUFFER,0,data.subarray(0,p));g.drawArrays(g.POINTS,0,p/8)}
+  vec2 rot=vec2(x*axis.x+z*axis.y,z*axis.x-x*axis.y);
+  x=rot.x;z=rot.y;
+  if(kind==4)y+=z*.144;
+  else if(kind!=3){
+    y+=z*.146;
+    if(kind==2){
+      light=(.115+.885*smoothstep(-.044,.052,z))*(.62+.58*u);
+      light*=smoothstep(3.63,3.98,start-(1.-u)*1.84);
+      light*=.89+.18*sin(t*2.+u*27.);
+    }else if(kind!=6){
+      light=clamp(.84+1.28*z,.34,1.27)*(.86+.14*sin(phase+y*15.+t*.5));
+      if(start<4.7){
+        float f=smoothstep(1.16,2.53,start-(1.-u)*2.04-.19*sin(phase));
+        float wind=4.*f*(1.-f);
+        float a=phase+f*4.+u*6.;
+        float b=(1.-f)*(.25+.28*sin(phase*7.));
+        x=x*f+sin(a)*b+wind*.12*sin(a*2.);
+        y=mix(1.111+.11*b*cos(a),y,f)-wind*(.11+.09*cos(phase));
+        light*=smoothstep(0.,.28,f);
+      }
+    }
   }
-}
-function cpu(cv){
-  const c=cv.getContext('2d'),sprites=[];
-  for(let k=0;k<3;k++)for(let color of colors){
-    const tile=document.createElement('canvas'),n=k===0?16:64;
-    tile.width=tile.height=n;const ctx=tile.getContext('2d'),r=n/2;
-    const g=ctx.createRadialGradient(r,r,0,r,r,r);
-    const stops=k===2?[[0,'b0'],[.5,'30'],[1,'00']]:k===1?[[0,'fa'],[.16,'35'],[.6,'06'],[1,'00']]:[[0,'ff'],[.14,'ef'],[.26,'78'],[.5,'1f'],[1,'00']];
-    for(let [v,a] of stops)g.addColorStop(v,color+a);
-    ctx.fillStyle=g;ctx.fillRect(0,0,n,n);if(k===1)glint(ctx,r,r,r*.66,color);
-    sprites.push(tile);
+  tint=colorPhase.rgb*light*pulse;
+  float radius=pos.w;
+  if(kind!=4&&kind!=6){
+    if(s>0.){
+      float f=smoothstep(0.,1.,clamp(s*1.2-.2*fract(phase*3.6),0.,1.));
+      float arc=4.*f*(1.-f);
+      vec3 h=heart.xyz;
+      float hz=h.z*heartView.x-h.x*heartView.y;
+      vec2 target=vec2(h.x*heartView.x+h.z*heartView.y,h.y+hz*.057)*heartView.z;
+      target.y+=heartView.w;
+      x=mix(x,target.x,f)+arc*(.118*target.x+.029*cos(phase));
+      y=mix(y,target.y,f)-arc*(.011+.027*sin(phase));
+      float shine=.5+.5*sin(phase*6.+h.y*14.+t*1.8);
+      float streak=pow(max(0.,cos(13.*length(h.xy)+3.7*h.x+t*1.94)),6.);
+      float hot=clamp(.12+.43*shine+.34*streak+.45*hz,0.,1.);
+      vec3 pink=mix(vec3(1.,.14,.39),vec3(1.,.763,.895),hot);
+      if(shape>.5&&shape<1.5)pink=vec3(1.,.733,.871);
+      float lit=(.86+hz*1.42)*(.84+streak*.53);
+      vec3 love=pink*heart.w*lit*pulse*power;
+      tint=mix(tint,love,kind==8?f*f:f);
+      if(shape<.5)radius=mix(radius,1.94+2.43*fract(phase*9.4),f);
+    }
   }
-  return {start(){c.setTransform(scale,0,0,scale,0,0);c.clearRect(0,0,W,H);c.globalCompositeOperation='lighter'},
-    dot(x,y,r,col,a,k=0){
-      if(a<.023)return;
-      c.globalAlpha=Math.min(1,a);c.drawImage(sprites[k*colors.length+col],x-r*.5,y-r*.5,r,r)
-    },end(){}};
-}
-let renderer,use2d=false,quality=1,scale=1;
+  if(shape>1.5)tint*=clip.w*clip.w;
+  float factor=shape<.5?clip.w:1.;
+  vec2 screen=camera.xy+camera.z*vec2(x,y);
+  gl_Position=vec4(screen*clip.xy+vec2(-1.,1.),0.,1.);
+  gl_PointSize=max(1.23,clip.z*camera.w*radius*factor);
+}`;
+const fragmentSource=`
+precision mediump float;
+varying mediump vec3 tint;
+varying mediump float shape;
+void main(){
+  vec2 p=abs(gl_PointCoord*2.-1.);
+  float d=dot(p,p);
+  float a;
+  if(shape<.5)a=exp(-d*13.)+exp(-d*4.8)*.22;
+  else if(shape>1.5)a=exp(-d*5.)*.86;
+  else{
+    float f=1.-max(p.x,p.y);
+    float flare=max(0.,1.-min(p.x,p.y)*28./(.12+f));
+    a=exp(-d*9.)*.18+1.25*exp(-d*164.)+flare*f*f*1.52;
+  }
+  gl_FragColor=vec4(tint*a,1.);
+}`;
 const weak=(navigator.hardwareConcurrency||6)<=4||(navigator.deviceMemory||6)<=3;
+let renderer,use2d=false,quality=1,scale=1,field=[],air;
+function density(kind){
+  const q=quality;
+  if(use2d)return [ .087,.097,.158,.095,.104,.25,.14,.15,.069 ][kind]*q;
+  return Math.min(1,kind===STARS||kind===RIBBON?q**.82:q);
+}
+function allocate(){
+  field=populations.map((n,k)=>makeField(k,Math.ceil(n*density(k))));
+}
+function gain(kind){
+  return Math.min(2.86,Math.pow(populations[kind]/field[kind].count,.423));
+}
+function gpu(canvas){
+  const gl=canvas.getContext('webgl',{alpha:false,depth:false,stencil:false,antialias:false,powerPreference:'low-power'});
+  if(!gl)throw Error('WebGL unavailable');
+  const program=gl.createProgram();
+  for(const [type,source] of [[gl.VERTEX_SHADER,vertexSource],[gl.FRAGMENT_SHADER,fragmentSource]]){
+    const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program,shader);gl.deleteShader(shader)
+  }
+  gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+  const loc={};
+  for(const name of ['kind','camera','clip','spin','anim','heartView','power'])loc[name]=gl.getUniformLocation(program,name);
+  const attrs=['pos','colorPhase','styleU','heart'].map(s=>gl.getAttribLocation(program,s));
+  for(const attr of attrs)gl.enableVertexAttribArray(attr);
+  allocate();
+  for(const f of field){
+    f.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,f.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,f.data,gl.STATIC_DRAW);
+  }
+  if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL initialization failed');
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()},{once:true});
+  return function renderGPU(g){
+    gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform4f(loc.camera,g.X,g.Y,g.S,g.sc);
+    gl.uniform3f(loc.anim,time,intro,g.morph);
+    gl.uniform4f(loc.heartView,g.hc,g.hs,g.diameter,g.alt);
+    gl.uniform1f(loc.power,g.power);
+    gl.uniform4f(loc.spin,g.ca,g.sa,g.fc,g.fs);
+    for(const f of field){
+      if(f.kind===LOVE&&g.morph===0)continue;
+      gl.uniform1i(loc.kind,f.kind);
+      gl.uniform4f(loc.clip,2/W,-2/H,scale,gain(f.kind));
+      gl.bindBuffer(gl.ARRAY_BUFFER,f.buffer);
+      for(let a=0;a<4;a++)gl.vertexAttribPointer(attrs[a],a===2?2:4,gl.FLOAT,false,STRIDE*4,a===3?40:a*16);
+      gl.drawArrays(gl.POINTS,0,f.count)
+    }
+  };
+}
+// Same parametric geometry for browsers with disabled or lost GPU contexts.
+function cpu(canvas){
+  const c=canvas.getContext('2d');
+  for(const f of field){
+    f.colors=new Uint8Array(f.n);
+    for(let i=0;i<f.n;i++){
+      const j=i*STRIDE,l=f.data[j+4]||1;
+      const green=f.data[j+5]/l,blue=f.data[j+6]/l;
+      f.colors[i]=green>blue?6:green<.43?7:green<.55?0:green<.68?1:green<.79?2:green<.86?3:green<.93?4:5;
+    }
+  }
+  return function render2D(g){
+    const {X,Y,S,sc,morph:s}=g;
+    c.setTransform(scale,0,0,scale,0,0);c.clearRect(0,0,W,H);c.globalCompositeOperation='lighter';
+    for(const f of field){
+      const d=f.data,k=f.kind,ca=k===DISK?g.fc:g.ca,sa=k===DISK?g.fs:g.sa;
+      const m=gain(k);
+      if((k===LOVE&&!s)||(k===CROWN&&intro<5.22)||(k===RIBBON&&intro<3.63))continue;
+      for(let i=0;i<f.count;i++){
+        const j=i*STRIDE,phase=d[j+7],style=d[j+8],u=d[j+9];
+        const wave=.5+.5*sin(time*(1.5+phase*.55)+phase*7);
+        let x=d[j]*ca+d[j+2]*sa,z=d[j+2]*ca-d[j]*sa,y=d[j+1]+.146*z;
+        let lum=d[j+4]*(style===1?.065+1.31*wave**4:.63+.53*wave);
+        if(k===CROWN){
+          const a=ease(5.22,5.98,intro);x=d[j]*a;y=d[j+1]*a+HEART;lum*=a
+        }else if(k===DISK){
+          const a=ease(.08+u*.99,.62+u*1.67,intro);x*=a;lum*=a
+        }else if(k===RIBBON){
+          lum*=(.115+.885*ease(-.044,.052,z))*(.62+.58*u)*ease(3.63,3.98,intro-(1-u)*1.84)
+        }else if(k===UP){
+          const life=(time*.157+d[j+1])%1;x*=1-.76*life;y=GROUND-life*(.24+.78*u)+z*.11;
+          lum*=4*life*(1-life)*ease(.88,2.05,intro)*(1-s)
+        }else{
+          lum*=clamp(.84+1.28*z,.34,1.27);
+          if(intro<4.79){
+            const a=ease(1.16,2.53,intro-(1-u)*2.04-.19*sin(phase));
+            if(!a)continue;
+            const wind=4*a*(1-a),phi=phase+a*4+u*6,b=(1-a)*(.25+.28*sin(phase*7));
+            x=x*a+sin(phi)*b+wind*.12*sin(phi*2);
+            y=y*a+(GROUND+.11*b*cos(phi))*(1-a)-wind*(.11+.09*cos(phase));lum*=ease(0,.28,a)
+          }
+        }
+        let col=f.colors[i],radius=d[j+3];
+        if(k!==DISK&&k!==UP){
+          if(s>0){
+            const a=ease(0,1,s*1.2-.2*(phase*3.6%1)),arc=4*a*(1-a);
+            const hx=d[j+10],hy=d[j+11],hz=d[j+12],z2=hz*g.hc-hx*g.hs;
+            const tx=(hx*g.hc+hz*g.hs)*g.diameter;
+            x+=(tx-x)*a+arc*(.118*tx+.029*cos(phase));
+            y+=((hy+.057*z2)*g.diameter+g.alt-y)*a-arc*(.011+.027*sin(phase));
+            const glow=d[j+13]*(.86+z2*1.42)*g.power;
+            const p=style===1?.065+1.31*wave**4:.63+.53*wave;
+            lum+=(glow*p-lum)*(k===LOVE?a*a:a);
+            if(a>.35)col=style===1?4:phase<3.7?7:phase<5?0:2;
+            if(style===0)radius+=(2.24+2.75*(phase*9.4%1)-radius)*a;
+          }
+        }
+        const sizePx=radius*sc*(style===0?m*.89:style===1?.76:1);
+        sprite(c,X+S*x,Y+S*y,sizePx,col,lum*(style===2?m*2.2:1.47),style)
+      }
+    }
+  }
+}
 function fallback(){
   if(use2d)return;
-  const old=$('lights'),cv=old.cloneNode(false);old.parentNode.replaceChild(cv,old);
-  use2d=true;renderer=cpu(cv);quality=weak?.38:.64;cv.dataset.renderer='canvas2d';resolution()
-}
-function resolution(){
-  const cv=$('lights');
-  scale=Math.min(dpr,quality<.55?1.2:quality<.82?1.6:2.2,Math.sqrt((use2d?1450000:3200000)/(W*H)));
-  cv.width=Math.round(W*scale);cv.height=Math.round(H*scale);
+  const old=$('lights'),canvas=old.cloneNode(false);old.parentNode.replaceChild(canvas,old);
+  use2d=true;quality=weak?.53:.86;
+  allocate();
+  renderer=cpu(canvas);canvas.dataset.renderer='canvas2d';resolution();
 }
 function initRenderer(){
+  air=$('sky').getContext('2d');
+  quality=weak?.32:innerWidth<780?.69:1;
   try{
-    if(params.get('render')==='2d')throw Error();
-    renderer=gpu($('lights'));quality=weak?.49:1;$('lights').dataset.renderer='webgl';
-  }catch(e){fallback()}
+    if(params.get('render')==='2d'){fallback();return}
+    renderer=gpu($('lights'));$('lights').dataset.renderer='webgl';
+  }catch(e){console.info('Using Canvas 2D',e.message);fallback()}
 }
-// Seven asymmetrical skirts, a helical ribbon and a front-facing heart.
-const rnd=randomSource(1225),sin=Math.sin,cos=Math.cos;
-const tiers=[0,.109,.227,.353,.492,.645,.809,1.006];
-function noise(){return rnd()+rnd()+rnd()-1.5}
-function cloud(n,kind){
-  const pts=[];
-  for(let i=0;i<n;i++){
-    let u=rnd()**.59,a=rnd()*TAU,x,z,y,r,col,light,sprite=0;
-    const pick=rnd(),spark=rnd(),phase=rnd()*TAU;
-    if(kind===0){
-      const v=u+.016*sin(3*a+10*u);
-      let j=0;while(j<6&&v>tiers[j+1])j++;
-      const l=clamp((v-tiers[j])/(tiers[j+1]-tiers[j]),0,1);
-      const branch=.025*sin(13*a+37*u)+.033*sin(7*a+62*u);
-      const reach=.475*(u+.015)**.89*(.64+.36*l**.81+branch);
-      const radius=reach*(.19+.86*rnd()**.29)+.011*u*noise();
-      x=radius*sin(a);z=radius*cos(a);y=u+.013*noise()*(.45+u)+.01*sin(7*a+u*18)*u;
-      col=pick<.27?0:pick<.53?1:pick<.71?2:pick<.83?4:pick<.92?8:pick<.97?5:3;
-      light=(.37+.79*rnd()**2)*(.53+.78*l*l);
-      r=2.65+3.65*rnd()**2;
-      if(spark>.959){r=6+rnd()*7;light=.89;col=pick<.3?5:pick<.62?3:1}
-      if(spark>.995){r=15+26*rnd();sprite=1;light=1;col=pick>.5?6:3}
-      if(spark<.017){sprite=2;r=32+44*rnd();light=.10;col=0}
-    }else if(kind===1){
-      u=rnd();const band=i%6===0?1:0;
-      a=-1.75+TAU*4.58*(1-u)+.018*noise();
-      const radius=.466*(u+.017)**.90*(1+.024*sin(27*u))+.014*noise();
-      x=radius*sin(a);z=radius*cos(a);y=u*.99+(.007+.014*u)*noise()**3+band*.018;
-      col=band?5:pick<.38?8:pick<.68?1:pick<.9?2:3;
-      r=3.55+4.5*rnd();light=band?.92:.83;
-      if(spark<.17){sprite=2;r=14+26*rnd();light=.255;col=band?5:0}
-      if(spark>.987){sprite=1;r=14+rnd()*18;light=1;col=pick>.55?3:6}
-    }else if(kind===2){
-      const f=(pick<.4?Math.sqrt(rnd()):.98+.083*noise())*.00382;
-      x=16*sin(a)**3*f;y=-(13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a))*f*.91;z=0;
-      r=2.7+rnd()*3.4;light=pick<.4?.35:.69;col=i%5===0?2:pick<.4?0:1;
-      if(spark>.989){sprite=1;r=17;col=3;light=.94}
-    }else{
-      const radius=.05+rnd()**1.3*.83;
-      x=radius*sin(a);z=radius*cos(a);y=1.043+.017*noise();
-      col=pick<.38?1:pick<.66?5:2;r=1.9+rnd()*4;light=(1-radius)*(.14+rnd()**3);
-      if(spark>.989){r=18;sprite=1;light=.67}
-    }
-    const dist=.16+.57*rnd()**.6,theta=rnd()*TAU;
-    pts.push({x,y,z,r,col,light,sprite,phase,speed:1.2+3.3*rnd(),dx:dist*sin(theta),dz:dist*cos(theta),dy:rnd()*1.3-.17});
+function resolution(){
+  const canvas=$('lights'),airCanvas=$('sky');if(!W||!H)return;
+  scale=Math.min(dpr,quality<.36?1.16:quality<.6?1.56:2.35,Math.sqrt((use2d?1250000:2900000)/(W*H)));
+  for(const cv of [canvas,airCanvas]){
+    const w=Math.round(W*scale),h=Math.round(H*scale);
+    if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
   }
-  return pts;
+  let total=0;
+  for(const f of field){
+    f.count=Math.min(f.n,Math.round(populations[f.kind]*density(f.kind)));
+    total+=f.count
+  }
+  canvas.dataset.particles=total;
 }
-const groups=[cloud(21100,0),cloud(5600,1),cloud(1000,2),cloud(3000,3)];
-const snow=Array.from({length:560},()=>[rnd(),rnd(),rnd()*TAU,rnd(),rnd()]);
-let sparks=[];
-function burst(x,y){
-  for(let i=0;i<54;i++){
-    const a=rnd()*TAU,v=34+Math.random()*115;
-    sparks.push({x,y,dx:v*cos(a),dy:v*sin(a)-40,t:time,d:.65+rnd()*.83,r:4+rnd()*6,k:i%6===0?1:0});
-  }
-  if(sparks.length>378)sparks.splice(0,sparks.length-378)
+function heartWidth(){return Math.min(W*(mobile?.882:.447),size*(mobile?1.29:1.18))}
+function heartCenter(){
+  const f=ease(0,1,spread);
+  return {x:cx-(mobile?0:.036*W)*f,y:cy+size*.5-size*(mobile?.028:.052)*f}
 }
 function draw(){
-  renderer.start();const dot=renderer.dot;
-  const n=Math.min(560,Math.round((W*H/2700+84)*quality));
-  for(let i=0;i<n;i++){
-    const [a,b,p,f,q]=snow[i],x=a*(W+36)-18+sin(p+time*.37)*14;
-    const y=(b*(H+50)+time*(7+19*f))%(H+50)-25;
-    dot(x,y,(3+q**3*9)*(i%16?1:2.7),i%5?7:5,(.29+.38*f)*(.78+.22*sin(time*1.8+p)),i%16===0?2:0);
-  }
-  const S=size*zoom,X=cx,Y=cy+size*.5-S*.5,t=intro;
-  const sc=clamp(S/460,.65,1.9),heart=1+.045*sin(time*3);
-  const reveal=ease(.14,1.94,t),scatter=ease(0,1,spread);
-  const glow=(1-scatter)*reveal;
-  dot(X,Y+S*.58,S*1.22,0,.17*glow,2);
-  dot(X,Y-S*.065,S*.31,0,.58*glow*ease(1.72,2.28,t),2);
-  dot(X,Y+S*1.04,S*.37,1,.64*glow,2);
-  let count=0;
-  for(let j=0;j<4;j++){
-    const pts=groups[j],density=quality*(use2d?.56:1)*(mobile?.76:1);
-    const len=Math.floor(pts.length*density),gain=Math.min(2.1,Math.pow(1/density,.36));
-    const angle=j===3?time*.052:rotation+(j===1?.29+.09*sin(time*.74):0);
-    const ca=cos(angle),sa=sin(angle);
-    const flash=j===2?ease(1.67,2.23,t):j===3?ease(.1,1.12,t):1;
-    if(flash<=0)continue;
-    count+=len;
-    for(let i=0;i<len;i++){
-      const p=pts[i],s=sin(p.phase+time*p.speed),k=p.sprite;
-      let x=p.x*ca+p.z*sa,z=p.z*ca-p.x*sa,y=p.y+z*(j===3?.13:.147);
-      let a=p.light*flash*(k===1?.09+1.16*((s+1)*.5)**4:.76+.24*s);
-      if(j===0)a*=clamp(.81+z*1.24,.32,1.28);
-      if(j===1)a*=(.18+1.12*ease(-.075,.064,z))*(.42+.72*p.y);
-      if(j===2){x=p.x*heart;y=p.y*heart-.068}
-      if(j<2&&t<2.28){
-        const growth=j===0?ease(.13+(1-p.y)*.89,1.04+(1-p.y)*.92,t):ease(.54+(1-p.y)*1.21,1.02+(1-p.y)*1.21,t);
-        const remain=1-growth,wind=remain*growth;
-        x=x*growth+wind*(1.12*sin(p.phase+5*growth)+.54*sin(13*growth));
-        y=y*growth+remain*1.04-wind*(.35+p.dx);a*=growth;
-      }
-      if(scatter>0&&j!==3){
-        const f=scatter*(.95+.05*s),wind=sin(f*3.14);
-        x+=(p.dx*ca+p.dz*sa-x)*f+.2*wind*sin(p.phase);
-        y+=(p.dy-y)*f+.2*wind*cos(p.phase);a=a*(1-.46*f)+.13*f;
-      }
-      dot(X+x*S,Y+y*S,p.r*sc*(k===2?1:k===1?(use2d?.79:1):gain),p.col,a*(k===2?gain:use2d&&k===0?1.21:1),k);
-    }
-  }
-  if(t<2.3){
-    const head=ease(.12,2.07,t);
-    for(let i=0;i<530;i++){
-      const u=head-i*.00032;if(u<0)break;
-      const r=.466*(1-u)**.9,x=sin(-1.46+TAU*4.58*u+rotation)*r;
-      const y=1-u+.147*r*cos(-1.46+TAU*4.58*u+rotation);
-      dot(X+S*x+noise()*i*.049,Y+S*y+noise()*i*.049,i?4:72,i%3?5:2,(1-i/530)*(.98-ease(1.94,2.3,t)),i?0:1)
-    }
-  }
-  for(let i=sparks.length-1;i>=0;i--){
-    const p=sparks[i],f=(time-p.t)/p.d;
-    if(f>=1){sparks.splice(i,1);continue}
-    const v=f*(1.53-.72*f);
-    dot(p.x+v*p.dx,p.y+v*p.dy+64*f*f,p.r*(p.k?3.25:1.2)*(1-.6*f),i%2?5:6,1-f*f,p.k)
-  }
-  renderer.end();return count;
+  const pulse=musicPulse()*(1-ease(0,1,spread));
+  const S=size*zoom*(1+.0045*pulse),{x:X,y:center}=heartCenter(),Y=center-.5*S;
+  const width=heartWidth(),diameter=width/size,alt=.445,yaw=heartAngle;
+  const power=clamp((width/size)**1.65,.62,1.48)*(use2d?1.33:1.02)*clamp((use2d?.53:.16)/quality,1,1.88);
+  const g={diameter,alt,hc:cos(yaw),hs:sin(yaw),power,S,X,Y,ca:cos(rotation),sa:sin(rotation),fc:cos(time*.083),fs:sin(time*.083),
+    sc:clamp(S/520,.41,2.1)*(1+.026*pulse),morph:spread};
+  renderer(g);
+  air.setTransform(scale,0,0,scale,0,0);air.clearRect(0,0,W,H);atmosphere(air,g);
 }

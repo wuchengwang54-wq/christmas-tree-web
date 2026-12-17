@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#09091e">
+<meta name="theme-color" content="#000000">
 <title>送你一棵会发光的圣诞树 · Merry Christmas</title>
 <meta name="description" content="愿所有美好如期而至，愿你的生活永远闪闪发光。轻触星空，拆开你的圣诞祝福。">
 <meta property="og:type" content="website">
@@ -16,7 +16,7 @@
 @font-face{font-family:Pinyon;src:url(data:font/woff;base64,{{script}}) format('woff');font-display:swap}
 @font-face{font-family:Wish;src:url(data:font/woff;base64,{{wish}}) format('woff');font-display:swap}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{padding-bottom:env(safe-area-inset-bottom,0px);margin:0;overflow:hidden;color:#fff0e6;background:#09091e;font:14px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+body{padding-bottom:env(safe-area-inset-bottom,0px);margin:0;overflow:hidden;color:#fff0e6;background:#000000;font:14px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
 button,nav{touch-action:manipulation}#scene{position:fixed;top:0;left:0;inset:0;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
 #scene:active{cursor:grabbing}
 canvas,header,article,nav,footer{position:absolute;pointer-events:none}
@@ -25,10 +25,6 @@ header,article,nav,footer{left:50%;transform:translate(-50%,-50%);text-align:cen
 h1{font:normal 1em/1.2 Pinyon,"Snell Roundhand",cursive;margin:0;color:#ffecd8;text-shadow:0 0 .08em #ffd19f75,0 0 .32em #fc918e66,0 0 .7em #e680b877}
 header svg{width:2.3em;height:.18em;display:block;margin:-.03em auto 0;color:#ffdbab;filter:drop-shadow(0 0 5px #ff94a7)}
 article{color:#ffc2d8;text-shadow:0 0 .25em #ff82ab88,0 0 1em #ff609a88;font-family:Wish,"Kaiti SC",KaiTi,STKaiti,serif;line-height:1.78;letter-spacing:.065em}
-#to{color:#ffdae3;line-height:1.45;font-size:1.16em;margin-bottom:.33em;display:flex;align-items:center;justify-content:center}
-#to i{font:1.36em Pinyon,cursive;margin-right:.35em;color:#ffddb4}
-#to svg{width:1.9em;height:.58em;color:#e6b58e;margin:0 .48em}
-#to svg:last-child{transform:scaleX(-1)}
 article p{margin:0}
 article.start>*{animation:reveal 1.35s backwards}
 @keyframes reveal{0%{transform:translateY(.52em);opacity:0;filter:blur(5px)}100%{opacity:1;filter:blur(0)}}
@@ -65,14 +61,43 @@ input:focus,textarea:focus{border-color:#ffcbd9}
 #toast{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);border-radius:14px;background:#291931f2;padding:15px 20px;width:max-content;max-width:88%;pointer-events:none;line-height:1.6;box-shadow:0 5px 30px #06051577}
 @media(max-width:520px){footer{font-size:11px;gap:.8em;letter-spacing:.04em}nav{gap:14px}nav button{width:40px;height:40px}#write{padding:0 20px;font-size:14px}form{padding:22px}}
 @media(prefers-reduced-motion:reduce){article.start>*,#music svg{animation:none!important}}
+
+/* Light is local to the type and the points. The sky stays black. */
+body{padding-top:env(safe-area-inset-top,0px);color:#ffe2ed}
+h1{color:#fff2f6;text-shadow:0 0 .075em #ff9fc56b,0 0 .22em #ff72a64d}
+header svg{color:#ffd2df;width:2.04em;height:.17em;margin:.02em auto 0}
+header{animation:entrance 2.1s both}
+@keyframes entrance{from{filter:blur(4px);opacity:0}to{filter:none}}
+article{line-height:1.92;letter-spacing:.093em;color:#ffc5db;text-shadow:0 0 .26em #ff8cbd66,0 0 .7em #ff709948}
+#to{display:block;color:#ffe1ec;line-height:1.65;font-size:1.15em;margin:0 auto .33em}
+article p{padding-left:1em}
+article.start>*{animation-duration:1.21s}
+footer,nav{transition:opacity 1.1s}
+footer{color:#ffcbd88c}
+footer svg{color:#ffd2e3}
+nav button,#write{color:#ffdeeb;border-color:#ffbbd74d;background:#160e13c9;box-shadow:none}
+#write{background:#3a1e2c70;border-color:#ffa8cc6e}
+nav button:active,nav button[aria-pressed=true]{background:#59293d99}
+.idle nav,.idle footer,.intro footer{opacity:0}
+.idle nav button{pointer-events:none}
+.idle nav:focus-within{opacity:1}
+#skip{position:absolute;bottom:max(7px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);height:36px;font-size:12px;color:#ffe8f2ac;letter-spacing:.12em;padding:0 14px;z-index:1}
+#overlay{background:#070306c9}
+form{background:linear-gradient(140deg,#241922,#100d12)}
+input,textarea{background:#08060966}
+@media(hover:hover){nav button:hover,#write:hover{background:#5a3042a0}}
+@media(max-width:540px){article{line-height:1.66;letter-spacing:.075em}#to{margin-bottom:.16em}}
+@media(prefers-reduced-motion:reduce){header{animation:none}}
+#dedication{position:absolute;pointer-events:none;opacity:0;text-align:center;white-space:nowrap;transform:translate(-50%,-50%);font-family:Wish,KaiTi,serif;color:#ffe3ee;letter-spacing:.095em;text-shadow:0 0 .23em #ff80aa,0 0 .8em #ff377b}
+#dedication:after{content:"";display:inline-block;width:.91em;height:.87em;margin-left:.2em;vertical-align:-.05em;background:url("data:image/svg+xml,%3Csvg viewBox='0 0 24 23' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12 21C10 19 1 13 1 7C1 1 8 -1 12 5C16 -1 23 1 23 7C23 13 14 19 12 21Z' stroke='%23ffbad6' fill='none' stroke-width='1.6'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 0 4px #ff659e)}
 </style>
 </head>
 <body>
 <div id="scene">
-<canvas id="sky"></canvas><canvas id="lights" aria-label="粉色粒子圣诞树，左右滑动旋转，双指缩放，点击洒下星尘，双击树身散开或聚合"></canvas><canvas id="gifts"></canvas>
-<header id="title"><h1>Merry Christmas</h1>
+<canvas id="lights" aria-label="粉色粒子圣诞树，左右滑动旋转，双指缩放，点击洒下星尘，双击切换大爱心和圣诞树"></canvas><canvas id="sky"></canvas>
+<button id="skip">跳过开场 ›</button><header id="title"><h1>Merry Christmas</h1>
 <svg viewBox="0 0 240 18" fill="currentColor"><path d="M0 9L98 8V10ZM240 9L142 8V10Z M120 0Q121 8 128 9Q121 10 120 18Q119 10 112 9Q119 8 120 0 M104 9l3 -3 3 3-3 3zM136 9l-3 -3-3 3 3 3z"/></svg></header>
-<article id="letter"></article>
+<div id="dedication"></div><article id="letter"></article>
 <nav aria-label="贺卡操作">
 <button id="replay" title="重新播放" aria-label="重新播放"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 .55 6"/></svg></button>
 <button id="write"><svg viewBox="0 0 24 24"><path d="M3 21l12-12M6 18c-2-6 3-13 15-16-1 5-2 8-5 11l-5 1 2 1c-2 2-4 3-7 3Z"/></svg>写祝福</button>
@@ -81,13 +106,13 @@ input:focus,textarea:focus{border-color:#ffcbd9}
 <footer>
 <span><svg viewBox="0 0 24 24"><path d="M2 12h20M7 7l-5 5 5 5m10-10 5 5-5 5"/></svg><span class="touch">滑动旋转</span><span class="mouse">拖动旋转</span></span><b></b>
 <span><svg viewBox="0 0 24 24"><path d="M4 14v6h6M20 10V4h-6M4 20l6-6m4-4 6-6"/></svg><span class="touch">双指缩放</span><span class="mouse">滚轮缩放</span></span><b></b>
-<span><svg viewBox="0 0 24 24"><path d="M9 4q0 9 8 9-8 0-8 9 0-9-7-9 7 0 7-9ZM19 2v6m-3-3h6"/></svg><span id="toggleHint">双击散开</span></span>
+<span><svg viewBox="0 0 24 24"><path d="M9 4q0 9 8 9-8 0-8 9 0-9-7-9 7 0 7-9ZM19 2v6m-3-3h6"/></svg><span id="toggleHint">双击变爱心</span></span>
 </footer></div>
 <div id="overlay" hidden><form role="dialog" aria-modal="true" aria-labelledby="editTitle">
 <button type="button" id="close" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
 <h2 id="editTitle">写祝福</h2>
-<label for="name">收件人<small>最多 10 个字</small></label><input id="name" maxlength="10" placeholder="亲爱的你" autocomplete="off">
-<label for="words">祝福语<small>最多 4 行，每行 16 字</small></label><textarea id="words" rows="4" maxlength="130" required></textarea>
+<label for="name">收件人<small>自动写入首行</small></label><input id="name" maxlength="10" placeholder="留空可隐藏第一行" autocomplete="off">
+<label for="words">正文<small>最多 4 行，每行 16 字</small></label><textarea id="words" rows="4" maxlength="130" required></textarea>
 <p id="note"></p>
 <div class="actions"><button type="button" id="reset">恢复默认</button><button id="save" type="submit">预览祝福</button></div>
 <button type="button" id="copy" style="margin-top:15px;width:100%;color:#ffd1ad" hidden>复制专属链接</button>

@@ -1,55 +1,54 @@
-# 星光圣诞树 · Merry Christmas
+# 粉色星河 · 静心版 · Merry Christmas
 
-用手指转动一棵由粉色粒子组成的圣诞树，轻触星空洒下金色星尘，再写一张专属的祝福卡片。
+纯黑的夜空下，雪花从远近不同的位置飘落。两条星臂在树下旋转，淡粉色星尘从底座升起，形成九层松枝。双击树身，树上的粒子会自然移向各自的位置，聚成一颗静止的大爱心。爱心保持大小和位置，星点继续闪烁。再次双击，粒子会变回圣诞树。
 
-![树顶是一颗粉色爱心，螺旋光带环绕树身，右侧是逐行浮现的圣诞祝福](screenshots/desktop.png)
+![粉色星河 · 静心版](screenshots/heart-desktop.png)
 
-## 立即体验
+## 打开贺卡
 
-下载并解压仓库，双击 `docs/index.html` 即可离线打开。网页内嵌字体和音乐生成代码，无需安装 Python 或运行服务器。
+双击 [docs/index.html](docs/index.html) 即可离线体验。动画、字体和音乐生成代码均已嵌入网页。页面不申请相机、定位或麦克风权限。
 
-| 操作 | 手机 | 电脑 |
+| 想做什么 | 手机 | 电脑 |
 | --- | --- | --- |
-| 旋转 | 左右滑动 | 鼠标拖动 |
-| 放大或缩小 | 双指捏合 | 鼠标滚轮 |
-| 洒下星尘 | 轻触 | 单击 |
-| 粒子散开或聚合 | 双击树身 | 双击树身 |
-| 重播并恢复视角 | 点圆形箭头 | 点圆形箭头 |
+| 跳过开场 | 轻触画面 | 点击画面或按 Esc |
+| 旋转圣诞树或爱心 | 左右滑动 | 拖动或按左右方向键 |
+| 放大或缩小 | 双指捏合 | 滚轮或加减键 |
+| 洒下星尘 | 轻触空白处 | 单击空白处 |
+| 圣诞树与爱心互换 | 双击主体 | 双击主体或按空格 |
+| 绽放粉色爱心 | 点树顶或大爱心中心 | 点击树顶或大爱心中心 |
 
-音乐默认关闭，点音符可播放本地合成的《平安夜》。动画优先使用 WebGL，图形上下文不可用时切换至 Canvas 2D。网页不申请相机或麦克风权限。
+点圆形箭头可重播并恢复视角，点音符可开启《平安夜》。放大时部分文字会隐去，缩回后恢复。控件闲置后自动淡出，轻触画面或移动鼠标即可唤回。
 
 <details>
-<summary>查看手机竖屏效果</summary>
+<summary>手机竖屏效果</summary>
 
-<img src="screenshots/mobile.png" width="320" alt="竖屏中的圣诞树与下方的中文祝福">
+<img src="screenshots/mobile.png" width="330" alt="纯黑夜空下的粉色圣诞树和四行祝福">
+
+<img src="screenshots/heart-mobile.png" width="330" alt="大爱心形态">
 
 </details>
 
-## 分享给朋友
+## 写祝福
 
-在发布后的网页点「写祝福」，填写收件人和一至四行祝福，再点「复制专属链接」。请将完整网址连同井号后的部分一起发送。任何拿到链接的人都能读到这些文字，请避免填写敏感信息。
+收件人会自动嵌入第一行，留空可隐藏这一行。正文支持一至四行，每行最多 16 字。以 HTTP 或 HTTPS 访问时可以复制专属链接，需要保留井号后的完整内容。拿到链接的人都能读取祝福。请勿填写敏感信息。
 
-已提交构建好的静态网页，可以直接发布。参阅 [GitHub Pages 发布源配置](https://docs.github.com/zh/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。
+## 开发
 
-## 开发与修改
+- `src/scenery.js` 生成爱心、立体树枝、花环、星河与四层雪花。
+- `src/particles.js` 包含 WebGL 着色器、Canvas 2D 备用渲染和粒子密度控制。
+- `src/app.js` 管理手势、祝福、音乐、开场和自适应画质。
+- `src/page.html` 定义小屏与大屏排版，`fonts/` 存放内嵌字体的子集和许可证。
 
-- `src/app.js` 控制祝福、布局、手势和音乐。修改 `defaults` 可设置默认祝福。
-- `src/particles.js` 绘制树冠、螺旋光带、爱心和星尘。
-- `src/scenery.js` 绘制雪景、吊饰和礼盒。
-- `src/page.html` 包含页面结构与样式。
-- `fonts/` 保存字体子集和授权文件。未收录的字符由系统字体显示。
+在 `src/app.js` 的 `defaults` 中修改默认收件人及正文。在项目目录运行 `node build.cjs` 即可更新 `docs/index.html`，无需安装 npm 包。可将正式站点的 HTTPS 目录网址作为参数传入，末尾保留斜杠，以生成分享封面的绝对地址。调试 Canvas 2D 时在地址末尾加 `?render=2d`。
 
-编辑源码后，在仓库根目录使用 Node.js 运行以下命令，无需安装 npm 依赖。
+最高画质下，树身和装饰的 142,650 颗粒子在变形时获得 147,350 颗补充粒子，共同构成 29 万颗粒子的爱心。另有 4 万颗底座粒子、飘雪与点击特效。设备性能、屏幕尺寸和实际帧耗时会影响渲染数量与分辨率。WebGL 不可用或运行中丢失上下文时自动切换到 Canvas 2D。
 
-```sh
-node build.cjs
-```
+## 微信分享
 
-将更新后的 `docs/index.html` 与源码一起提交。需要指定分享封面绝对地址时，可将正式站点的 HTTPS 目录网址作为参数传入，记得保留末尾斜杠，例如 `node build.cjs https://example.com/christmas-tree-web/`。微信分享卡片的实际展示取决于客户端和公众号配置。
+直接发送视频即可观看动画。要让异地好友操作圣诞树，需把 docs 内的文件部署到对方能访问的 HTTPS 站点，再用微信发送网页链接。使用 GitHub Pages 时，在仓库 Settings → Pages 选择 Deploy from a branch，分支为 main，目录为 /docs，保存后等部署成功再复制页面显示的网址。公开仓库会显示默认姓名和截图，上传前请确认。
 
-## 来源和许可
+网页含标题、描述和方形封面。微信可能只显示链接，不能靠网页元数据保证显示指定卡片。若需要自定义分享卡片，通常还需具备相应权限的公众号、配置 JS 接口安全域名，并由服务端为微信 JS-SDK 提供签名。不要将公众号密钥放入静态页面。
 
-网页基于 [2806322014/christmas-tree-python](https://github.com/2806322014/christmas-tree-python) 改编，以 JavaScript 实现实时粒子渲染和触屏交互。保留原项目的 [MIT 许可及版权声明](LICENSE)。
+## 来源与许可
 
-字体子集分别遵循 [Pinyon Script OFL](fonts/PinyonScript-OFL.txt) 和 [马善政 OFL](fonts/MaShanZheng-OFL.txt)。
-
+在 [christmas-tree-web](https://github.com/wuchengwang54-wq/christmas-tree-web) 基础上开发，原始粒子树创意来自 [2806322014/christmas-tree-python](https://github.com/2806322014/christmas-tree-python)。保留 [MIT 许可](LICENSE)。字体使用 [Pinyon Script](fonts/PinyonScript-OFL.txt) 与 [马善政](fonts/MaShanZheng-OFL.txt) 的子集，遵循各自的 SIL OFL 许可。
