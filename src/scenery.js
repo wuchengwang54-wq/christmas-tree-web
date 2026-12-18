@@ -3,13 +3,13 @@ const sin=Math.sin, cos=Math.cos, pow=Math.pow;
 function randomSource(seed){
   return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 }
-const palette=['#ff749f','#ff9dbc','#ffbad1','#ffd1e1','#ffe3ee','#fff6fb','#ffe2b8','#ff5d8e','#ffffff','#ffcbd4'];
+const palette=['#ff749f','#ff9dbc','#ffbad1','#ffd1e1','#ffe3ee','#fff6fb','#ffe2b8','#ff5d8e','#ffffff','#ffcbd4','#bdabff','#e0dcff','#ffb5ce','#ef8cb5'];
 const rgb=palette.map(s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255));
 const R=randomSource(1225),jitter=()=>R()+R()+R()-1.5;
 const HEART=-.079,GROUND=1.111;
-const WOOD=0,TIPS=1,RIBBON=2,CROWN=3,DISK=4,STARS=5,UP=6,HAZE=7,LOVE=8;
-const STRIDE=14;
-const populations=[90000,25000,18000,5000,40000,2000,1200,1450,147350];
+const WOOD=0,TIPS=1,RIBBON=2,CROWN=3,DISK=4,STARS=5,UP=6,HAZE=7;
+const STRIDE=10;
+const populations=[90000,25000,18000,5000,80000,2000,1200,1450];
 // Each tier has a distinct fan of leaders. Twigs follow the leaders' lateral sweep.
 const skirts=[.083,.17,.266,.366,.474,.586,.706,.833,.964];
 const leaders=skirts.map((h,l)=>{
@@ -23,63 +23,6 @@ const leaders=skirts.map((h,l)=>{
 function spiralPoint(u,offset=0){
   const a=-1.82+TAU*4.44*(1-u),r=.447*pow(u+.009,.91)+.015*u+.005+offset;
   return [r*sin(a),u*.969,r*cos(a)]
-}
-// One half of the silhouette, from the central notch through the shoulder to the tip.
-function silhouette(t){
-  const upper=t<.49,b=upper?t/.49:(t-.49)/.51,a=1-b;
-  const x=upper?3*a*a*b*.19+3*a*b*b*.5+b*b*b*.5:
-    .5*a*a*a+3*a*a*b*.5+3*a*b*b*.164;
-  const y=upper?-.245*a*a*a-3*a*a*b*.529-3*a*b*b*.412-.179*b*b*b:
-    -.179*a*a*a+3*a*a*b*.054+3*a*b*b*.253+.437*b*b*b;
-  return [x,y]
-}
-const hr=randomSource(21425),noise=()=>hr()+hr()+hr()-1.5;
-function destination(d,j,k){
-  if(k===DISK||k===UP)return;
-  // Nested shells, uneven luminous filaments and a loose halo of drifting stars.
-  const layer=hr(),side=hr()<.5?1:-1;
-  let t=hr(),r=Math.sqrt(hr()),depth=hr()*2-1,energy=.37;
-  if(k===CROWN)t*=.38;
-  if(k===RIBBON||layer<.092){
-    r=1+noise()*(hr()<.35?.009:.047);
-    depth*=.17;energy=.43;
-  }else if(layer<.39){
-    r=Math.sqrt(1-depth*depth);
-    depth=Math.sign(depth);energy=.395;
-  }else if(layer<.46){
-    const b=hr();
-    r=.69+.21*sin(4.5*t+side*1.7+b*.39)+.034*noise();
-    depth=.95;energy=.39;
-  }else if(layer<.514){
-    r=1.01+.31*hr()**2;depth*=.44;energy=.34;
-  }
-  const [x,y]=silhouette(t);
-  const z=.253*Math.sqrt(Math.max(.018,1-r*r))*depth;
-  d[j+10]=x*side*r;d[j+11]=y*r;d[j+12]=z;
-  d[j+13]=energy*(.24+1.99*hr()**3);
-}
-// Pair height quantiles without reordering the render buffer. A prefix of the
-// buffer must still span the whole figure when the device lowers quality.
-function pairHeights(data,n){
-  function order(offset,shift){
-    const counts=new Int32Array(96),buckets=new Uint8Array(n),ids=new Uint32Array(n);
-    for(let i=0;i<n;i++){
-      const b=clamp(Math.floor((data[i*STRIDE+offset]+shift+noise()*.071)*82),0,95);
-      buckets[i]=b;counts[b]++;
-    }
-    for(let i=1;i<96;i++)counts[i]+=counts[i-1];
-    for(let i=n-1;i>=0;i--)ids[--counts[buckets[i]]]=i;
-    return ids
-  }
-  const src=order(1,.05),dst=order(11,.53),points=new Float32Array(n*4);
-  for(let i=0;i<n;i++){
-    const index=dst[i]*STRIDE+10;
-    for(let j=0;j<4;j++)points[i*4+j]=data[index+j];
-  }
-  for(let i=0;i<n;i++){
-    const index=src[i]*STRIDE+10;
-    for(let j=0;j<4;j++)data[index+j]=points[i*4+j];
-  }
 }
 function makeField(kind,n){
   const data=new Float32Array(n*STRIDE);
@@ -143,31 +86,19 @@ function makeField(kind,n){
       lum=p<.55?.53:.22;style=0;
       if(v>.988){style=1;r=10+R()*22;lum=.97;col=5}
       if(q<.044){style=2;r=10+16*v;col=7;lum=.06}
-    }else if(kind===LOVE){
-      u=R()**.65;
-      const radius=.411*u*Math.sqrt(R());
-      x=radius*sin(a);z=radius*cos(a);y=u;lum=0;col=0;
-      r=1.62+2.54*q*q;
-      if(v<.005){style=1;r=10+21*q}
-      else if(v<.019){style=2;r=26+55*q}
     }else if(kind===DISK){
-      // A thin orbital edge, a pair of spiral arms and loose dust on a tilted plane.
-      let radius=.012+.765*pow(v,1.17),angle=a;
-      if(p<.48){
-        angle=radius*9.6+(i%2)*Math.PI+jitter()*(q<.46?.12:.66);
-        radius+=.012*jitter();
-      }else if(p<.67){
-        radius=(p<.58?.445:.55)+(.004+.028*pow(q,4))*jitter();
-        angle=a;
-      }
-      x=radius*sin(angle);z=radius*cos(angle)*1.16;
-      y=GROUND+jitter()*(.009+.012*radius)+.004*sin(angle*2+radius*21);
-      col=q<.25?1:q<.65?3:q<.93?5:6;
-      r=1.62+3.43*pow(R(),2);
-      lum=(.17+.86*pow(R(),3))*(1-ease(.42,.805,radius))*(.9+.20*cos(angle*3));
+      // A warm central cloud and irregular lilac spiral arms on a tilted disk.
+      const arm=p<.62;
+      const radius=arm?.065+.84*Math.sqrt(v):.012+.89*v**1.26;
+      const angle=arm?radius*8.3+(i%3)*TAU/3+jitter()*(.39+radius*.62):a;
+      x=radius*sin(angle);z=radius*cos(angle);
+      y=GROUND+jitter()*(.018+.029*radius)+.009*sin(angle*3+radius*18);
+      col=q<.22?5:q<.45?11:q<.69?2:radius>.37?10:0;
+      r=1.87+4.49*R()**3;
+      lum=(.16+1.07*R()**3)*(1-ease(.56,.924,radius))*(.83+.21*cos(angle*3+radius*8));
       u=radius;
-      if(q<.008){style=1;r=10+R()*23;col=5;lum=.77*(1-ease(.38,.78,radius))}
-      if(q>.985){style=2;r=14+24*R();lum*=.076;col=0}
+      if(q<.0014){style=1;r=9+R()*14;col=5;lum=.64*(1-ease(.4,.85,radius))}
+      if(q>.992){style=2;r=18+26*R();lum*=.049;col=radius>.38?10:0}
     }else{
       const radius=.14+.38*v;
       x=radius*sin(a);z=radius*cos(a);y=q;u=R();
@@ -177,14 +108,8 @@ function makeField(kind,n){
     data[j]=x;data[j+1]=y;data[j+2]=z;data[j+3]=r;
     data[j+4]=c[0]*lum;data[j+5]=c[1]*lum;data[j+6]=c[2]*lum;
     data[j+7]=R()*TAU;data[j+8]=style;data[j+9]=u;
-    destination(data,j,kind);
   }
-  if(kind!==DISK&&kind!==UP&&kind!==CROWN)pairHeights(data,n);
-  for(let j=0;j<data.length;j+=STRIDE){
-    if(data[j+8]===1)data[j+13]=1.12;
-    if(data[j+8]===2)data[j+13]=.049;
-  }
-  return {kind,n,data}
+  return {kind,n,data,target:new Float32Array(n*2)}
 }
 function powSigned(x){return x*x*x}
 function makeFlake(){
@@ -224,26 +149,6 @@ const snow=Array.from({length:2710},(_,i)=>{
     speed:[7,15,28,41][d]*(.72+snowRandom()*.57),radius:[2.7,4.05,6.48,14][d]*(.72+snowRandom()*.66),
     crystal:d===3&&i%3!==0||d===2&&i%11===0};
 });
-function celebration(c,g){
-  if(reduced)return;
-  const X=g.X,Y=g.Y+g.S*g.alt,D=g.S*g.diameter;
-  if(g.morph>.88){
-    for(let i=0;i<13;i++){
-      const t=(time*.216+i*.38197)%1,a=i*2.399;
-      const x=X+D*((i%2?1:-1)*(.25+.26*sin(a)**2)+.05*sin(a+t*5));
-      const y=Y+D*(.44-.99*t);
-      const w=(.008+.012*cos(a)**2)*D;
-      c.globalAlpha=.73*sin(Math.PI*t)**2*ease(.88,1,spread);
-      c.strokeStyle='#ff93bb';c.lineWidth=1.24*g.sc;
-      c.beginPath();c.moveTo(x,y+w);
-      for(const side of [1,-1]){
-        if(side<0)c.moveTo(x,y+w);
-        c.bezierCurveTo(x+side*2*w,y-.4*w,x+side*.63*w,y-1.47*w,x,y-.52*w)
-      }
-      c.stroke();
-    }
-  }
-}
 let sparks=[],hearts=[];
 function burst(x,y,crown=false){
   const n=crown?144:54;
@@ -274,6 +179,10 @@ function atmosphere(c,g){
     const near=Math.abs(x-X)<.47*S&&y>Y&&y<Y+S;
     let alpha=(.67+.29*sin(p+time*1.29))*[.68,.95,.98,.65][k];
     if(near)alpha*=.55;
+    // The flakes remain in the sky, with a clear sight line to the fine grains.
+    const windowX=1-ease(.17,.33,Math.abs((x-X)/g.D));
+    const windowY=1-ease(.23,.40,Math.abs((y-g.middle)/g.D));
+    alpha*=1-ease(.12,.87,spread)*(.38+.61*windowX*windowY);
     const inText=mobile?y>H*.692&&y<H*.88:y>H*.21&&y<H*.72&&x>W*.54;
     if(inText)alpha*=.33;
     if(f.crystal){
@@ -284,31 +193,7 @@ function atmosphere(c,g){
   }
   // The first light sweeps round the disk, then winds along the tree.
   const floorY=Y+S*GROUND;
-  // Two interrupted, slowly orbiting glints in the stellar disk.
-  const orbit=ease(.24,1.79,intro);
-  if(orbit>0){
-    c.save();c.translate(X,floorY);
-    for(let k=0;k<3;k++){
-      const rx=S*[.548,.447,.32][k]*orbit,ry=rx*.166;
-      const angle=time*(k===0?.16:-.24)+[.36,3.68,1.98][k];
-      const path=(r,h,start,end)=>{
-        c.beginPath();c.ellipse(0,0,r,h,0,start,end);c.stroke();
-      };
-      c.lineWidth=sc*.88;c.strokeStyle='#ffc0dc';c.globalAlpha=.14*orbit;
-      path(rx,ry,0,TAU);
-      const tail=1.93;
-      for(let j=0;j<19;j++){
-        const start=angle-(j+1)*tail/19;
-        c.globalAlpha=.68*orbit*(1-j/19);c.lineWidth=sc*1.19;
-        path(rx,ry,start,start+tail/19+.001);
-        c.globalAlpha=.08*orbit*(1-j/19);c.lineWidth=sc*5;
-        path(rx,ry,start,start+tail/19+.001);
-      }
-      sprite(c,cos(angle)*rx,sin(angle)*ry,22*sc,5,.89*orbit,1);
-    }
-    c.restore();
-  }
-  let flash=(.84+.16*cos(time*2.1))*ease(0,1.12,intro);
+  let flash=(1-ease(.05,.77,spread))*(.84+.16*cos(time*2.1))*ease(0,1.12,intro);
   c.save();c.translate(X,floorY);c.scale(1,.092);
   sprite(c,0,0,S*.97,7,.42*flash,2);
   sprite(c,0,0,S*.57,2,.62*flash,2);
@@ -334,12 +219,11 @@ function atmosphere(c,g){
       sprite(c,X+S*px,Y+S*(y+.146*pz),i===0?53*sc:sc*(7.4-.037*i),i%2?6:5,l,i===0?1:0)
     }
   }
-  const cy=Y+S*HEART,shine=ease(5.24,5.98,intro)*(1-spread);
+  const cy=Y+S*HEART,shine=ease(5.24,5.98,intro)*(1-ease(.01,.54,spread));
   sprite(c,X,cy,.275*S,0,shine*.56,2);
   sprite(c,X,Y-.012*S,sc*16,5,shine*.92,1);
   sprite(c,X+.049*S,cy-.038*S,sc*21,5,shine*(.59+.41*sin(time*2)),1);
   sprite(c,X,cy,.45*S,3,.71*(1-ease(5.72,6.43,intro))*ease(5.38,5.72,intro),2);
-  celebration(c,g);
   for(let i=sparks.length-1;i>=0;i--){
     const p=sparks[i],f=(time-p.t)/p.d;if(f>=1){sparks.splice(i,1);continue}
     const v=f*(1.53-.72*f);
