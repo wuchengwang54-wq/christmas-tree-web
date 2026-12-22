@@ -4,8 +4,7 @@ function ease(a,b,t){const v=clamp((t-a)/(b-a),0,1);return v*v*(3-2*v)}
 const params=new URLSearchParams(location.search),scene=$('scene'),letter=$('letter'),nav=document.querySelector('nav'),hint=document.querySelector('footer');
 const reduced=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 let W,H,dpr,mobile,cx,cy,size,rotation=0,velocity=0,zoom=1,targetZoom=1,spread=0,loose=false,time=0,intro=reduced?9:0;
-const defaults={name:'张欣宜',lines:['愿所有美好如期而至，','愿你的生活永远闪闪发光。','圣诞快乐，岁岁欢愉。']};
-let card=defaults;
+const card={name:'张欣宜',lines:['愿所有美好如期而至，','愿你的生活永远闪闪发光。','圣诞快乐，岁岁欢愉。']};
 let heartAngle=0,morphRate=0;
 const morphSeconds=1.84;
 function advanceMorph(dt){
@@ -19,13 +18,6 @@ const dedication=$('dedication');
 function syncCaption(){
   dedication.style.opacity=ease(.72,1,spread)*(1-ease(1.02,1.15,zoom));
 }
-const fromURL=new URLSearchParams(location.hash.slice(1));
-function parseCard(name,words){
-  const lines=words.trim().split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
-  if(!lines.length||lines.length>4||lines.some(l=>Array.from(l).length>16)||name.length>10)return null;
-  return {name:name.trim(),lines}
-}
-if(fromURL.has('m'))card=parseCard(fromURL.get('to')||'',fromURL.get('m'))||defaults;
 function showLetter(delay){
   dedication.textContent='·  ✦  ·';
   letter.classList.remove('start');letter.textContent='';
@@ -95,7 +87,7 @@ function frame(now){
   advanceMorph(dt);
   advanceOrbit(dt);
   syncCaption();
-  if(!controlsHidden&&now-lastInteraction>11500&&intro>=7.65&&overlay.hidden&&!active.size){
+  if(!controlsHidden&&now-lastInteraction>11500&&intro>=7.65&&!active.size){
     if(document.activeElement.closest('nav')&&lastInput!=='keyboard')document.activeElement.blur();
     controlsHidden=true;scene.classList.add('idle')
   }
@@ -157,7 +149,7 @@ function up(id,x,y,cancel){
   // A double tap should start the morph without firing the single-tap effect.
   const tap=lastTap={x,y,at:now,hit};
   setTimeout(()=>{
-    if(tap!==lastTap||active.size||!overlay.hidden)return;
+    if(tap!==lastTap||active.size)return;
     lastTap=null;
     if(!loose&&crown)burst(cx,cy+.5*(size-S)+HEART*S,true);
     else burst(x,y,loose&&Math.hypot(x-hx,y-hy)<width*.23);
@@ -192,42 +184,7 @@ function toast(text){
   clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false;
   toastTimer=setTimeout(()=>$('toast').hidden=true,2400)
 }
-const overlay=$('overlay'),form=overlay.querySelector('form'),online=/^https?:$/.test(location.protocol);
-function fields(c){
-  $('name').value=c.name;$('words').value=c.lines.join('\n');$('manual').hidden=true;
-}
-$('write').onclick=()=>{
-  skipIntro();zoom=targetZoom=1;fields(card);overlay.hidden=false;$('copy').hidden=!online;
-  $('note').textContent=online?'专属链接含姓名和祝福，拿到链接的人都能读到。请勿填写隐私信息。':'本地预览会将祝福保存在当前地址中。部署网页后，可在这里复制专属链接。';
-  $('close').focus()
-};
-function closeForm(){overlay.hidden=true;wake();$('write').focus();setTimeout(layout,200)}
-$('close').onclick=closeForm;
-overlay.onclick=e=>{if(e.target===overlay)closeForm()};
-$('reset').onclick=()=>fields(defaults);
-form.oninput=()=>{$('manual').hidden=true};
-function saveCard(){
-  const next=parseCard($('name').value,$('words').value);
-  if(!next){toast('请写 1 至 4 行祝福，每行最多 16 个字');return false}
-  card=next;const hash=new URLSearchParams({to:card.name,m:card.lines.join('\n')});
-  const url=location.href.split('#')[0]+'#'+hash.toString();
-  try{history.replaceState(null,'',url)}catch(_){location.hash=hash.toString()}
-  showLetter(.1);layout();return url;
-}
-form.onsubmit=e=>{e.preventDefault();if(saveCard())closeForm()};
-$('copy').onclick=async()=>{
-  const url=saveCard();if(!url)return;
-  try{await navigator.clipboard.writeText(url)}
-  catch(_){
-    const input=$('manual');input.hidden=false;input.value=url;input.select();input.setSelectionRange(0,url.length);
-    let ok=false;try{ok=document.execCommand('copy')}catch(_){}
-    if(!ok){$('note').textContent='请长按下方的链接，选择复制。';return}
-    input.hidden=true;
-  }
-  closeForm();toast('已复制专属链接')
-};
 document.addEventListener('keydown',e=>{
-  if(!overlay.hidden){if(e.key==='Escape')closeForm();return}
   if(e.target.closest('button'))return;
   if(e.key==='Escape')skipIntro();
   if(e.key===' '){toggle();e.preventDefault()}

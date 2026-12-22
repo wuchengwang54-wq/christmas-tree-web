@@ -34,8 +34,7 @@ button:focus-visible{outline:2px solid #ffcfaa;outline-offset:4px}
 nav button{width:44px;height:44px;border:1px solid #ffceb456;border-radius:30px;background:linear-gradient(135deg,#ca8db421,#7a58711c);color:#ffe0ca;box-shadow:inset 0 0 12px #ffd1d309,0 3px 22px #09051a25;transition:background .25s}
 nav button:active,nav button[aria-pressed=true]{background:#c8649166}
 @media(hover:hover){nav button:hover{background:#bc7c973d}}
-nav svg,#close svg,footer svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
-#write{width:auto;padding:0 24px;gap:10px;background:linear-gradient(120deg,#fda6c432,#fcb5991c);border-color:#ffccb481;letter-spacing:.15em;font-size:15px}
+nav svg,footer svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
 #music[aria-pressed=true] svg{animation:sway 1.5s ease-in-out infinite alternate}
 #music[aria-pressed=true] .mute{display:none}
 @keyframes sway{to{transform:rotate(18deg)}}
@@ -45,21 +44,9 @@ footer svg{color:#ffdfc5;width:1.3em;height:1.3em}
 footer b{height:.8em;width:1px;background:#f5d4db42}
 footer .touch{display:none}
 @media(pointer:coarse){footer .touch{display:inline}footer .mouse{display:none}}
-#overlay{position:fixed;top:0;left:0;inset:0;width:100%;height:100%;display:flex;padding:20px;overflow:auto;background:#050419bc;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
 [hidden]{display:none!important}
-form{position:relative;margin:auto;background:linear-gradient(140deg,#30213e,#161329);border:1px solid #e2acaa55;border-radius:24px;padding:28px;width:min(100%,400px);box-shadow:0 20px 80px #07041777}
-h2{font:normal 28px Wish,KaiTi,serif;text-align:center;letter-spacing:.1em;color:#ffcfde;margin:0 0 24px}
-label{display:block;margin:14px 0 7px;color:#ffe4d8}
-small{float:right;color:#c5afc6}
-input,textarea{width:100%;color:#ffeff9;font-family:inherit;font-size:16px;line-height:1.65;background:#130e2477;border:1px solid #eeb6d046;outline:0;border-radius:10px;padding:9px 12px;resize:none}
-input:focus,textarea:focus{border-color:#ffcbd9}
-#close{position:absolute;right:12px;top:12px;width:40px;height:40px}
-#note{font-size:12px;line-height:1.65;color:#d6bfd4;margin:12px 0 20px}
-.actions{display:flex;gap:12px}
-.actions button{border:1px solid #ffc7c961;border-radius:24px;flex:1;height:44px}
-#save{background:#ffd0db;color:#461d34}
 #toast{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);border-radius:14px;background:#291931f2;padding:15px 20px;width:max-content;max-width:88%;pointer-events:none;line-height:1.6;box-shadow:0 5px 30px #06051577}
-@media(max-width:520px){footer{font-size:11px;gap:.8em;letter-spacing:.04em}nav{gap:14px}nav button{width:40px;height:40px}#write{padding:0 20px;font-size:14px}form{padding:22px}}
+@media(max-width:520px){footer{font-size:11px;gap:.8em;letter-spacing:.04em}nav{gap:14px}nav button{width:40px;height:40px}}
 @media(prefers-reduced-motion:reduce){article.start>*,#music svg{animation:none!important}}
 
 /* Light is local to the type and the points. The sky stays black. */
@@ -75,17 +62,13 @@ article.start>*{animation-duration:1.21s}
 footer,nav{transition:opacity 1.1s}
 footer{color:#ffcbd88c}
 footer svg{color:#ffd2e3}
-nav button,#write{color:#ffdeeb;border-color:#ffbbd74d;background:#160e13c9;box-shadow:none}
-#write{background:#3a1e2c70;border-color:#ffa8cc6e}
+nav button{color:#ffdeeb;border-color:#ffbbd74d;background:#160e13c9;box-shadow:none}
 nav button:active,nav button[aria-pressed=true]{background:#59293d99}
 .idle nav,.idle footer,.intro footer{opacity:0}
 .idle nav button{pointer-events:none}
 .idle nav:focus-within{opacity:1}
 #skip{position:absolute;bottom:max(7px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);height:36px;font-size:12px;color:#ffe8f2ac;letter-spacing:.12em;padding:0 14px;z-index:1}
-#overlay{background:#070306c9}
-form{background:linear-gradient(140deg,#241922,#100d12)}
-input,textarea{background:#08060966}
-@media(hover:hover){nav button:hover,#write:hover{background:#5a3042a0}}
+@media(hover:hover){nav button:hover{background:#5a3042a0}}
 @media(max-width:540px){article{line-height:1.66;letter-spacing:.075em}#to{margin-bottom:.16em}}
 @media(prefers-reduced-motion:reduce){header{animation:none}}
 #dedication{position:absolute;pointer-events:none;opacity:0;text-align:center;white-space:nowrap;transform:translate(-50%,-50%);font-family:Wish,KaiTi,serif;color:#ffe3ee;letter-spacing:.095em;text-shadow:0 0 .23em #ff80aa,0 0 .8em #ff377b}
@@ -99,7 +82,6 @@ input,textarea{background:#08060966}
 <div id="dedication"></div><article id="letter"></article>
 <nav aria-label="贺卡操作">
 <button id="replay" title="重新播放" aria-label="重新播放"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 .55 6"/></svg></button>
-<button id="write"><svg viewBox="0 0 24 24"><path d="M3 21l12-12M6 18c-2-6 3-13 15-16-1 5-2 8-5 11l-5 1 2 1c-2 2-4 3-7 3Z"/></svg>写祝福</button>
 <button id="music" aria-label="播放音乐" title="播放音乐" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 17V6l11-3v11M9 9l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/><path class="mute" d="M3 3l18 18" stroke-width="1.9"/></svg></button>
 </nav>
 <footer>
@@ -107,16 +89,6 @@ input,textarea{background:#08060966}
 <span><svg viewBox="0 0 24 24"><path d="M4 14v6h6M20 10V4h-6M4 20l6-6m4-4 6-6"/></svg><span class="touch">双指缩放</span><span class="mouse">滚轮缩放</span></span><b></b>
 <span><svg viewBox="0 0 24 24"><path d="M9 4q0 9 8 9-8 0-8 9 0-9-7-9 7 0 7-9ZM19 2v6m-3-3h6"/></svg><span id="toggleHint">双击变爱心</span></span>
 </footer></div>
-<div id="overlay" hidden><form role="dialog" aria-modal="true" aria-labelledby="editTitle">
-<button type="button" id="close" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
-<h2 id="editTitle">写祝福</h2>
-<label for="name">收件人<small>自动写入首行</small></label><input id="name" maxlength="10" placeholder="留空可隐藏第一行" autocomplete="off">
-<label for="words">正文<small>最多 4 行，每行 16 字</small></label><textarea id="words" rows="4" maxlength="130" required></textarea>
-<p id="note"></p>
-<div class="actions"><button type="button" id="reset">恢复默认</button><button id="save" type="submit">预览祝福</button></div>
-<button type="button" id="copy" style="margin-top:15px;width:100%;color:#ffd1ad" hidden>复制专属链接</button>
-<input id="manual" aria-label="长按复制链接" readonly hidden>
-</form></div>
 <div id="toast" role="status" hidden></div>
 <script>
 (function(){
