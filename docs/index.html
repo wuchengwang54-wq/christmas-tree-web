@@ -89,7 +89,6 @@ input,textarea{background:#08060966}
 @media(max-width:540px){article{line-height:1.66;letter-spacing:.075em}#to{margin-bottom:.16em}}
 @media(prefers-reduced-motion:reduce){header{animation:none}}
 #dedication{position:absolute;pointer-events:none;opacity:0;text-align:center;white-space:nowrap;transform:translate(-50%,-50%);font-family:Wish,KaiTi,serif;color:#ffe3ee;letter-spacing:.095em;text-shadow:0 0 .23em #ff80aa,0 0 .8em #ff377b}
-#dedication:after{content:"";display:inline-block;width:.91em;height:.87em;margin-left:.2em;vertical-align:-.05em;background:url("data:image/svg+xml,%3Csvg viewBox='0 0 24 23' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12 21C10 19 1 13 1 7C1 1 8 -1 12 5C16 -1 23 1 23 7C23 13 14 19 12 21Z' stroke='%23ffbad6' fill='none' stroke-width='1.6'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 0 4px #ff659e)}
 </style>
 <script type="text/plain" id="licenses">
 MIT License
@@ -345,9 +344,9 @@ const palette=['#ff749f','#ff9dbc','#ffbad1','#ffd1e1','#ffe3ee','#fff6fb','#ffe
 const rgb=palette.map(s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255));
 const R=randomSource(1225),jitter=()=>R()+R()+R()-1.5;
 const HEART=-.079,GROUND=1.111;
-const WOOD=0,TIPS=1,RIBBON=2,CROWN=3,DISK=4,STARS=5,UP=6,HAZE=7,LOVE=8;
+const WOOD=0,TIPS=1,RIBBON=2,CROWN=3,DISK=4,STARS=5,UP=6,HAZE=7,ORBIT=8;
 const STRIDE=14;
-const populations=[90000,25000,18000,5000,40000,2000,1200,1450,147350];
+const populations=[90000,25000,18000,5000,40000,2000,1200,1450,24000];
 // Each tier has a distinct fan of leaders. Twigs follow the leaders' lateral sweep.
 const skirts=[.083,.17,.266,.366,.474,.586,.706,.833,.964];
 const leaders=skirts.map((h,l)=>{
@@ -374,27 +373,29 @@ function silhouette(t){
 const hr=randomSource(21425),noise=()=>hr()+hr()+hr()-1.5;
 function destination(d,j,k){
   if(k===DISK||k===UP)return;
-  // Nested shells, uneven luminous filaments and a loose halo of drifting stars.
-  const layer=hr(),side=hr()<.5?1:-1;
-  let t=hr(),r=Math.sqrt(hr()),depth=hr()*2-1,energy=.37;
-  if(k===CROWN)t*=.38;
-  if(k===RIBBON||layer<.092){
-    r=1+noise()*(hr()<.35?.009:.047);
-    depth*=.17;energy=.43;
-  }else if(layer<.39){
-    r=Math.sqrt(1-depth*depth);
-    depth=Math.sign(depth);energy=.395;
+  // Rose silk. Sample the folds once, keeping every point still after the morph.
+  const layer=hr()*.812,side=hr()<.5?1:-1;
+  let t=hr(),r=Math.sqrt(hr()),depth=hr()*2-1,energy=.32;
+  if(layer<.29){
+    r=.94+.055*hr()+noise()*(.016+.12*hr()**3);
+    depth*=.56;energy=.429;
   }else if(layer<.46){
-    const b=hr();
-    r=.69+.21*sin(4.5*t+side*1.7+b*.39)+.034*noise();
-    depth=.95;energy=.39;
-  }else if(layer<.514){
-    r=1.01+.31*hr()**2;depth*=.44;energy=.34;
+    // Offset strands turn towards the cleft, then taper into the lower cusp.
+    const strand=Math.floor(hr()*6),v=strand/5;
+    const fold=sin(Math.PI*t);
+    r=.945-fold*(.07+.26*v+.057*sin(t*5+side*.91+v*2))
+      +noise()*(.012+.051*hr()**2);
+    depth=.62+.29*v;energy=.358;
+  }else if(layer<.54){
+    r=1+.29*hr()**2;depth*=.48;energy=.36;
+  }else{
+    r=hr()**.36;energy=.245;
   }
   const [x,y]=silhouette(t);
-  const z=.253*Math.sqrt(Math.max(.018,1-r*r))*depth;
+  const z=.244*Math.sqrt(Math.max(.016,1-r*r))*depth;
   d[j+10]=x*side*r;d[j+11]=y*r;d[j+12]=z;
-  d[j+13]=energy*(.24+1.99*hr()**3);
+
+  d[j+13]=energy*(.24+3.25*hr()**4);
 }
 // Pair height quantiles without reordering the render buffer. A prefix of the
 // buffer must still span the whole figure when the device lowers quality.
@@ -481,13 +482,6 @@ function makeField(kind,n){
       lum=p<.55?.53:.22;style=0;
       if(v>.988){style=1;r=10+R()*22;lum=.97;col=5}
       if(q<.044){style=2;r=10+16*v;col=7;lum=.06}
-    }else if(kind===LOVE){
-      u=R()**.65;
-      const radius=.411*u*Math.sqrt(R());
-      x=radius*sin(a);z=radius*cos(a);y=u;lum=0;col=0;
-      r=1.62+2.54*q*q;
-      if(v<.005){style=1;r=10+21*q}
-      else if(v<.019){style=2;r=26+55*q}
     }else if(kind===DISK){
       // A thin orbital edge, a pair of spiral arms and loose dust on a tilted plane.
       let radius=.012+.765*pow(v,1.17),angle=a;
@@ -520,7 +514,7 @@ function makeField(kind,n){
   if(kind!==DISK&&kind!==UP&&kind!==CROWN)pairHeights(data,n);
   for(let j=0;j<data.length;j+=STRIDE){
     if(data[j+8]===1)data[j+13]=1.12;
-    if(data[j+8]===2)data[j+13]=.049;
+    if(data[j+8]===2)data[j+13]=.032;
   }
   return {kind,n,data}
 }
@@ -566,12 +560,12 @@ function celebration(c,g){
   if(reduced)return;
   const X=g.X,Y=g.Y+g.S*g.alt,D=g.S*g.diameter;
   if(g.morph>.88){
-    for(let i=0;i<13;i++){
+    for(let i=0;i<8;i++){
       const t=(time*.216+i*.38197)%1,a=i*2.399;
       const x=X+D*((i%2?1:-1)*(.25+.26*sin(a)**2)+.05*sin(a+t*5));
       const y=Y+D*(.44-.99*t);
       const w=(.008+.012*cos(a)**2)*D;
-      c.globalAlpha=.73*sin(Math.PI*t)**2*ease(.88,1,spread);
+      c.globalAlpha=.52*sin(Math.PI*t)**2*ease(.88,1,spread);
       c.strokeStyle='#ff93bb';c.lineWidth=1.24*g.sc;
       c.beginPath();c.moveTo(x,y+w);
       for(const side of [1,-1]){
@@ -603,7 +597,7 @@ function sprite(c,x,y,r,col,alpha,k=0){
 function atmosphere(c,g){
   const {X,Y,S,sc}=g;
   c.globalCompositeOperation='lighter';
-  const n=Math.round((use2d?.66:1)*Math.min(2710,677+W*H/472)*(.50+.50*quality));
+  const n=Math.round((use2d?.32:weak?.56:mobile?.76:1)*Math.min(2710,677+W*H/472)*(.50+.50*quality));
   const sf=clamp(Math.min(W,H)/705,.74,1.45);
   for(let i=0;i<n;i++){
     const f=snow[i],p=f.p,t=time*(reduced?.21:1),k=f.d;
@@ -611,7 +605,7 @@ function atmosphere(c,g){
     const y=(f.y*(H+80)+f.speed*t)%(H+80)-40;
     const near=Math.abs(x-X)<.47*S&&y>Y&&y<Y+S;
     let alpha=(.67+.29*sin(p+time*1.29))*[.68,.95,.98,.65][k];
-    if(near)alpha*=.55;
+    if(near)alpha*=.55-.25*spread;
     const inText=mobile?y>H*.692&&y<H*.88:y>H*.21&&y<H*.72&&x>W*.54;
     if(inText)alpha*=.33;
     if(f.crystal){
@@ -626,7 +620,7 @@ function atmosphere(c,g){
   const orbit=ease(.24,1.79,intro);
   if(orbit>0){
     c.save();c.translate(X,floorY);
-    for(let k=0;k<3;k++){
+    for(let k=0;k<(use2d?2:3);k++){
       const rx=S*[.548,.447,.32][k]*orbit,ry=rx*.166;
       const angle=time*(k===0?.16:-.24)+[.36,3.68,1.98][k];
       const path=(r,h,start,end)=>{
@@ -634,13 +628,13 @@ function atmosphere(c,g){
       };
       c.lineWidth=sc*.88;c.strokeStyle='#ffc0dc';c.globalAlpha=.14*orbit;
       path(rx,ry,0,TAU);
-      const tail=1.93;
-      for(let j=0;j<19;j++){
-        const start=angle-(j+1)*tail/19;
-        c.globalAlpha=.68*orbit*(1-j/19);c.lineWidth=sc*1.19;
-        path(rx,ry,start,start+tail/19+.001);
-        c.globalAlpha=.08*orbit*(1-j/19);c.lineWidth=sc*5;
-        path(rx,ry,start,start+tail/19+.001);
+      const tail=1.93,segments=use2d?8:weak?12:19;
+      for(let j=0;j<segments;j++){
+        const start=angle-(j+1)*tail/segments;
+        c.globalAlpha=.68*orbit*(1-j/segments);c.lineWidth=sc*1.19;
+        path(rx,ry,start,start+tail/segments+.001);
+        c.globalAlpha=.08*orbit*(1-j/segments);c.lineWidth=sc*5;
+        path(rx,ry,start,start+tail/segments+.001);
       }
       sprite(c,cos(angle)*rx,sin(angle)*ry,22*sc,5,.89*orbit,1);
     }
@@ -677,6 +671,22 @@ function atmosphere(c,g){
   sprite(c,X,Y-.012*S,sc*16,5,shine*.92,1);
   sprite(c,X+.049*S,cy-.038*S,sc*21,5,shine*(.59+.41*sin(time*2)),1);
   sprite(c,X,cy,.45*S,3,.71*(1-ease(5.72,6.43,intro))*ease(5.38,5.72,intro),2);
+  if(spread>.74){
+    // A few pinpricks of light in the folds. Never trace the outline.
+    const D=S*g.diameter;
+    for(let i=0;i<7;i++){
+      const f=Math.max(0,cos(time*(.96+.092*i)+i*4.8))**9;
+      if(f<.018)continue;
+      const pt=silhouette([.135,.25,.408,.738,.614,.902,.304][i]);
+      const px=pt[0]*(i%2?.966:-.947),py=pt[1]*.958;
+      const dx=px*g.hc+.07*g.hs,dz=.07*g.hc-px*g.hs;
+      const alpha=f*ease(.74,1,spread)*ease(-.14,.07,dz);
+      const ax=X+D*dx,ay=Y+S*g.alt+D*(py+.057*dz);
+      sprite(c,ax,ay,D*.123,1,.27*alpha,2);
+      sprite(c,ax,ay,D*.075,5,.96*alpha,1)
+    }
+  }
+  orbitLights(c,g);
   celebration(c,g);
   for(let i=sparks.length-1;i>=0;i--){
     const p=sparks[i],f=(time-p.t)/p.d;if(f>=1){sparks.splice(i,1);continue}
@@ -694,6 +704,140 @@ function atmosphere(c,g){
   c.globalAlpha=1;
 }
 
+// The heart is still. Three streams share one tilted orbital plane.
+// A point keeps its own radius, phase and distance from the plane.
+// Compute the three phase advances once per frame, including on Canvas.
+const tracks=new Float32Array(6);
+const speeds=[.631,.479,.759];
+const beacons=[
+  {lane:0,a:2.54,r:.533,h:0,light:1},
+  {lane:0,a:2.54+Math.PI,r:.533,h:0,light:.83},
+  {lane:1,a:.78,r:.509,h:.016,light:.63},
+  {lane:2,a:4.02,r:.542,h:-.018,light:.46}
+];
+let orbitalTime=0;
+function advanceOrbit(dt){
+  if(spread===0)return;
+  orbitalTime+=dt*(reduced?.18:1);
+  for(let k=0;k<3;k++){
+    const a=orbitalTime*speeds[k];
+    tracks[2*k]=cos(a);tracks[2*k+1]=sin(a);
+  }
+}
+function makeOrbit(n){
+  const data=new Float32Array(n*STRIDE);
+  const rand=randomSource(242509),grain=()=>rand()+rand()+rand()-1.5;
+  for(let i=0;i<n;i++){
+    const j=i*STRIDE,p=rand(),u=rand(),v=rand(),w=rand(),phase=rand()*TAU;
+    let lane=p<.48?0:p<.76?1:2,a=rand()*TAU,r=.53,h=0;
+    let size=2.28+3.02*v**2,energy,col=u<.65?7:u<.88?0:2,style=0;
+    if(p<.22){
+      // Bright dust shed by the moving stars. The trail broadens with age.
+      const head=beacons[i%4],age=rand()**1.53;
+      lane=head.lane;a=head.a+.81*age;
+      r=head.r+grain()*(.003+.029*age);
+      h=head.h+grain()*(.002+.030*age);
+      col=u<.28?6:u<.55?4:1;
+      energy=(.61+1.46*w**3)*(.20+.80*(1-age)**2)*head.light;
+    }else if(p<.57){
+      // Several thin, offset strands over a diffuse outer spray.
+      lane=i%3;
+      r=[.533,.509,.542][lane]+grain()*.008;
+      h=[0,.016,-.018][lane]+grain()*(.004+.021*u**3);
+      col=lane===2?0:lane===1?7:w<.55?2:6;
+      energy=.295+1.25*w**4;
+    }else{
+      r=.521+.043*grain();h=grain()*(.028+.092*u*u);
+      energy=.34+1.18*w**3;
+    }
+    if(rand()<.012){style=1;size=8+19*v*v;col=u<.58?5:6;energy=.55+.45*w}
+    else if(rand()<.019){style=2;size=14+32*v;col=0;energy=.021+.031*w}
+    data[j]=cos(a);data[j+1]=sin(a);data[j+2]=r;data[j+3]=size;
+    for(let c=0;c<3;c++)data[j+4+c]=rgb[col][c]*energy;
+    data[j+7]=phase;data[j+8]=style;data[j+9]=lane;
+    data[j+10]=h;data[j+11]=grain();data[j+12]=grain();data[j+13]=rand();
+  }
+  return {kind:ORBIT,n,data}
+}
+// Match the projection used in the vertex shader. Fade the far arc behind
+// the lobes even though the heart is made from additively blended points.
+const projected={};
+function orbitPoint(ca,sa,r,h,lane,g){
+  const c=tracks[2*lane],s=tracks[2*lane+1];
+  const a=ca*c+sa*s,b=sa*c-ca*s;
+  const x=(a*g.hc+b*g.hs)*r,z=b*g.hc-a*g.hs;
+  const y=(.385*b-.418*a)*r-.070+h;
+  const edge=Math.min(.493,.445-.83*y-.71*y*y)*(.46+.54*Math.abs(g.hc));
+  const back=.019+.83*ease(edge-.047,edge+.038,Math.abs(x));
+  projected.x=x;projected.y=y;
+  projected.light=(back+(1-back)*ease(-.11,.35,z))*(.52+.69*Math.abs(z));
+  return projected
+}
+function orbitDust(c,g,f,gainScale,atlas){
+  const d=f.data,D=g.diameter*g.S,cy=g.Y+g.alt*g.S;
+  const compensation=clamp(Math.sqrt(850/f.count),.82,1.58);
+  for(let i=0;i<f.count;i++){
+    const j=i*STRIDE,phase=d[j+7],style=d[j+8];
+    const a=ease(.24+.16*d[j+13],1,g.morph);
+    if(!a)continue;
+    const p=orbitPoint(d[j],d[j+1],d[j+2],d[j+10],d[j+9],g);
+    if(p.light<.047)continue;
+    const x=p.x*(.62+.38*a)+(1-a)*d[j+11]*.34;
+    const y=p.y+(1-a)*d[j+12]*.42;
+    const wave=.5+.5*sin(time*(1.35+.46*phase)+phase*7);
+    const twinkle=style===1?.14+1.22*wave**4:.61+.48*wave;
+    const r=d[j+3]*g.sc*(style===0?gainScale*compensation*.92:1);
+    const alpha=d[j+4]*p.light*a*twinkle*(style===2?3.4:1.95);
+    const col=f.colors[i],px=g.X+D*x,py=cy+D*y;
+    if(style===0&&atlas[col]){
+      const span=r*2.12;
+      c.globalAlpha=Math.min(1,alpha*1.08);
+      c.drawImage(atlas[col][i%5],px-span*.5,py-span*.5,span,span)
+    }else sprite(c,px,py,r,col,alpha,style)
+  }
+}
+function orbitLights(c,g){
+  if(g.morph<=.51)return;
+  const drift=ease(.32,1,g.morph),fade=ease(.51,.99,g.morph),D=g.S*g.diameter,Y=g.Y+g.alt*g.S;
+  for(const star of beacons){
+    const p=orbitPoint(cos(star.a),sin(star.a),star.r,star.h,star.lane,g);
+    const strength=fade*p.light*star.light;
+    if(strength<.018)continue;
+    const x=g.X+D*p.x*(.62+.38*drift),y=Y+D*p.y;
+    const r=clamp(D*.104,17,92)*(.79+.21*star.light)*(.94+.06*sin(time*3+star.a));
+    sprite(c,x,y,r*1.61,0,.49*strength,2);
+    sprite(c,x,y,r,6,strength,1);
+    sprite(c,x,y,r*.57,5,strength,1);
+    sprite(c,x,y,r*.22,8,strength);
+  }
+}
+// pos.xy = unit phase, pos.z = radius, styleU.y = lane, heart.x = altitude.
+// The remaining coordinates carry scatter during the reversible morph.
+const orbitVertex=`
+uniform vec2 tracks[3];
+void orbitParticle(float s,float t){
+  vec2 cs=styleU.y<.5?tracks[0]:(styleU.y<1.5?tracks[1]:tracks[2]);
+  vec2 ab=vec2(dot(pos.xy,cs),pos.y*cs.x-pos.x*cs.y);
+  float x=dot(ab,heartView.xy)*pos.z;
+  float z=ab.y*heartView.x-ab.x*heartView.y;
+  float y=dot(ab,vec2(-.418,.385))*pos.z-.070+heart.x;
+  float edge=min(.493,.445-.83*y-.71*y*y)*(.46+.54*abs(heartView.x));
+  float back=.019+.83*smoothstep(edge-.047,edge+.038,abs(x));
+  float light=mix(back,1.,smoothstep(-.11,.35,z))*(.52+.69*abs(z));
+  float f=smoothstep(.24+.16*heart.w,1.,s);
+  vec2 p=vec2(x*(.62+.38*f),y)+(1.-f)*heart.yz*vec2(.34,.42);
+  float phase=colorPhase.w;
+  float wave=.5+.5*sin(t*(1.35+.46*phase)+phase*7.);
+  float twinkle=shape>.5&&shape<1.5?.14+1.22*wave*wave*wave*wave:.61+.48*wave;
+  float gain=shape>1.5?clip.w*clip.w:1.;
+  tint=colorPhase.rgb*(light*twinkle*power*gain*f);
+  vec2 screen=camera.xy+camera.z*(heartView.z*p+vec2(0.,heartView.w));
+  gl_Position=vec4(screen*clip.xy+vec2(-1.,1.),0.,1.);
+  gl_PointSize=max(1.23,clip.z*camera.w*pos.w*(shape<.5?clip.w:1.));
+}
+`;
+
+
 // Static buffers stay on the GPU. Only view, clock and gesture uniforms change.
 const vertexSource=`
 precision highp float;
@@ -710,14 +854,17 @@ uniform vec4 spin;   // tree and disk
 uniform int kind;
 varying mediump vec3 tint;
 varying mediump float shape;
+${orbitVertex}
 void main(){
   float x=pos.x, y=pos.y, z=pos.z, phase=colorPhase.w, t=anim.x, start=anim.y;
   float u=styleU.y, s=anim.z, light=1.;
   shape=styleU.x;
+  if(kind==8){orbitParticle(s,t);return;}
   float wave=.5+.5*sin(t*(1.5+phase*.55)+phase*7.);
   float pulse=.63+.53*wave;
   if(shape>.5 && shape<1.5)pulse=.065+1.31*wave*wave*wave*wave;
   vec2 axis=spin.xy;
+  if(s<1.||kind==4||kind==6){
   if(kind==4){
     axis=spin.zw;
     float f=smoothstep(.08+u*.99,.62+u*1.67,start);
@@ -753,26 +900,26 @@ void main(){
     }
   }
   tint=colorPhase.rgb*light*pulse;
+  }else{tint=vec3(0.);}
   float radius=pos.w;
   if(kind!=4&&kind!=6){
     if(s>0.){
-      float f=smoothstep(0.,1.,clamp(s*1.2-.2*fract(phase*3.6),0.,1.));
+      float f=s>=1.?1.:smoothstep(0.,1.,clamp(s*1.2-.2*fract(phase*3.6),0.,1.));
       float arc=4.*f*(1.-f);
       vec3 h=heart.xyz;
       float hz=h.z*heartView.x-h.x*heartView.y;
       vec2 target=vec2(h.x*heartView.x+h.z*heartView.y,h.y+hz*.057)*heartView.z;
       target.y+=heartView.w;
+      if(s>=1.){x=target.x;y=target.y;}else{
       x=mix(x,target.x,f)+arc*(.118*target.x+.029*cos(phase));
       y=mix(y,target.y,f)-arc*(.011+.027*sin(phase));
-      float shine=.5+.5*sin(phase*6.+h.y*14.+t*1.8);
-      float streak=pow(max(0.,cos(13.*length(h.xy)+3.7*h.x+t*1.94)),6.);
-      float hot=clamp(.12+.43*shine+.34*streak+.45*hz,0.,1.);
-      vec3 pink=mix(vec3(1.,.14,.39),vec3(1.,.763,.895),hot);
-      if(shape>.5&&shape<1.5)pink=vec3(1.,.733,.871);
-      float lit=(.86+hz*1.42)*(.84+streak*.53);
-      vec3 love=pink*heart.w*lit*pulse*power;
-      tint=mix(tint,love,kind==8?f*f:f);
-      if(shape<.5)radius=mix(radius,1.94+2.43*fract(phase*9.4),f);
+      }
+      float hot=clamp(.24+hz*1.7+.21*(h.x-h.y)+.34*fract(phase*7.),0.,1.);
+      vec3 pink=mix(vec3(1.,.082,.31),vec3(1.,.67,.81),hot);
+      if(shape>.5&&shape<1.5)pink=vec3(1.,.846,.71);
+      vec3 love=pink*heart.w*(.94+hz*1.3)*pulse*power;
+      tint=mix(tint,love,f);
+      if(shape<.5)radius=mix(radius,1.84+2.55*fract(phase*9.4),f);
     }
   }
   if(shape>1.5)tint*=clip.w*clip.w;
@@ -802,11 +949,14 @@ const weak=(navigator.hardwareConcurrency||6)<=4||(navigator.deviceMemory||6)<=3
 let renderer,use2d=false,quality=1,scale=1,field=[],air;
 function density(kind){
   const q=quality;
-  if(use2d)return [ .087,.097,.158,.095,.104,.25,.14,.15,.069 ][kind]*q;
+  if(use2d)return [ .087,.097,.158,.095,.104,.25,.14,.15,.083 ][kind]*q;
   return Math.min(1,kind===STARS||kind===RIBBON?q**.82:q);
 }
 function allocate(){
-  field=populations.map((n,k)=>makeField(k,Math.ceil(n*density(k))));
+  field=populations.map((n,k)=>{
+    const count=Math.ceil(n*density(k));
+    return k===ORBIT?makeOrbit(count):makeField(k,count)
+  });
 }
 function gain(kind){
   return Math.min(2.86,Math.pow(populations[kind]/field[kind].count,.423));
@@ -824,12 +974,15 @@ function gpu(canvas){
   gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
   const loc={};
   for(const name of ['kind','camera','clip','spin','anim','heartView','power'])loc[name]=gl.getUniformLocation(program,name);
+  loc.tracks=gl.getUniformLocation(program,'tracks[0]');
   const attrs=['pos','colorPhase','styleU','heart'].map(s=>gl.getAttribLocation(program,s));
   for(const attr of attrs)gl.enableVertexAttribArray(attr);
   allocate();
   for(const f of field){
     f.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,f.buffer);
     gl.bufferData(gl.ARRAY_BUFFER,f.data,gl.STATIC_DRAW);
+    // The fallback builds a separate, much smaller field if the context is lost.
+    f.data=null;
   }
   if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL initialization failed');
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()},{once:true});
@@ -839,9 +992,10 @@ function gpu(canvas){
     gl.uniform3f(loc.anim,time,intro,g.morph);
     gl.uniform4f(loc.heartView,g.hc,g.hs,g.diameter,g.alt);
     gl.uniform1f(loc.power,g.power);
+    gl.uniform2fv(loc.tracks,tracks);
     gl.uniform4f(loc.spin,g.ca,g.sa,g.fc,g.fs);
     for(const f of field){
-      if(f.kind===LOVE&&g.morph===0)continue;
+      if((f.kind===ORBIT&&g.morph<=.24)||(f.kind===UP&&g.morph===1))continue;
       gl.uniform1i(loc.kind,f.kind);
       gl.uniform4f(loc.clip,2/W,-2/H,scale,gain(f.kind));
       gl.bindBuffer(gl.ARRAY_BUFFER,f.buffer);
@@ -851,7 +1005,27 @@ function gpu(canvas){
   };
 }
 // Same parametric geometry for browsers with disabled or lost GPU contexts.
+// A small atlas turns each Canvas draw into a varied spray of fine particles.
+// The WebGL path still renders every point individually.
+function dustAtlas(){
+  const rnd=randomSource(165);
+  return [0,1,2,3,4,5,6,7].reduce((groups,col)=>{
+    groups[col]=Array.from({length:5},()=>{
+      const img=document.createElement('canvas');img.width=img.height=56;
+      const c=img.getContext('2d');
+      c.globalCompositeOperation='lighter';
+      sprite(c,28,28,15,col,.95);
+      for(let i=0;i<10;i++){
+        const a=rnd()*TAU,r=3+19*Math.sqrt(rnd());
+        sprite(c,28+r*cos(a),28+r*sin(a),4+6*rnd(),i%5?col:1,.49+.51*rnd());
+      }
+      return img
+    });
+    return groups
+  },{})
+}
 function cpu(canvas){
+  const atlas=dustAtlas();
   const c=canvas.getContext('2d');
   for(const f of field){
     f.colors=new Uint8Array(f.n);
@@ -861,13 +1035,30 @@ function cpu(canvas){
       f.colors[i]=green>blue?6:green<.43?7:green<.55?0:green<.68?1:green<.79?2:green<.86?3:green<.93?4:5;
     }
   }
+  // Freeze only the quiet dust layer. Stars and the galaxy still animate.
+  const dust=document.createElement('canvas'),dc=dust.getContext('2d');
+  let stamp='';
   return function render2D(g){
     const {X,Y,S,sc,morph:s}=g;
     c.setTransform(scale,0,0,scale,0,0);c.clearRect(0,0,W,H);c.globalCompositeOperation='lighter';
+    const steady=s===1&&Math.abs(heartAngle)<.0005&&Math.abs(zoom-targetZoom)<.0005&&!active.size;
+    const key=steady?[W,H,scale,quality,targetZoom,X,Math.round(Y),g.alt].join('/'):'';
+    const reuse=steady&&stamp===key;
+    stamp=key;
+    if(steady&&!reuse){
+      dust.width=canvas.width;dust.height=canvas.height;
+      dc.setTransform(scale,0,0,scale,0,0);dc.globalCompositeOperation='lighter';
+    }
     for(const f of field){
+      if(f.kind===ORBIT){
+        if(s>.24)orbitDust(c,g,f,gain(ORBIT),atlas);
+        continue
+      }
+      const cache=steady&&f.kind!==DISK&&f.kind!==STARS;
+      if((reuse&&cache)||(s===1&&f.kind===UP))continue;
       const d=f.data,k=f.kind,ca=k===DISK?g.fc:g.ca,sa=k===DISK?g.fs:g.sa;
       const m=gain(k);
-      if((k===LOVE&&!s)||(k===CROWN&&intro<5.22)||(k===RIBBON&&intro<3.63))continue;
+      if((k===CROWN&&intro<5.22)||(k===RIBBON&&intro<3.63))continue;
       for(let i=0;i<f.count;i++){
         const j=i*STRIDE,phase=d[j+7],style=d[j+8],u=d[j+9];
         const wave=.5+.5*sin(time*(1.5+phase*.55)+phase*7);
@@ -902,27 +1093,39 @@ function cpu(canvas){
             y+=((hy+.057*z2)*g.diameter+g.alt-y)*a-arc*(.011+.027*sin(phase));
             const glow=d[j+13]*(.86+z2*1.42)*g.power;
             const p=style===1?.065+1.31*wave**4:.63+.53*wave;
-            lum+=(glow*p-lum)*(k===LOVE?a*a:a);
-            if(a>.35)col=style===1?4:phase<3.7?7:phase<5?0:2;
+            lum+=(glow*p-lum)*(a);
+            if(a>.35)col=style===1?6:phase<2.8?7:phase<4.4?0:phase<5.4?1:2;
             if(style===0)radius+=(2.24+2.75*(phase*9.4%1)-radius)*a;
           }
         }
         const sizePx=radius*sc*(style===0?m*.89:style===1?.76:1);
-        sprite(c,X+S*x,Y+S*y,sizePx,col,lum*(style===2?m*2.2:1.47),style)
+        const out=cache?dc:c,px=X+S*x,py=Y+S*y;
+        if(s>.56&&style===0&&k!==DISK&&k!==UP&&atlas[col]){
+          const fade=ease(.56,.88,s);
+          const span=sizePx*2.49;
+          out.globalAlpha=Math.min(1,lum*.91*fade);
+          out.drawImage(atlas[col][i%5],px-span*.5,py-span*.5,span,span);
+          if(fade===1)continue;
+          lum*=1-fade;
+        }
+        sprite(out,px,py,sizePx,col,lum*(style===2?m*1.85:1.47),style)
       }
+    }
+    if(steady){
+      c.globalAlpha=1;c.setTransform(1,0,0,1,0,0);c.drawImage(dust,0,0)
     }
   }
 }
 function fallback(){
   if(use2d)return;
   const old=$('lights'),canvas=old.cloneNode(false);old.parentNode.replaceChild(canvas,old);
-  use2d=true;quality=weak?.53:.86;
+  use2d=true;quality=weak?.32:.54;
   allocate();
   renderer=cpu(canvas);canvas.dataset.renderer='canvas2d';resolution();
 }
 function initRenderer(){
   air=$('sky').getContext('2d');
-  quality=weak?.32:innerWidth<780?.69:1;
+  quality=weak?.22:innerWidth<780?.34:1;
   try{
     if(params.get('render')==='2d'){fallback();return}
     renderer=gpu($('lights'));$('lights').dataset.renderer='webgl';
@@ -930,7 +1133,7 @@ function initRenderer(){
 }
 function resolution(){
   const canvas=$('lights'),airCanvas=$('sky');if(!W||!H)return;
-  scale=Math.min(dpr,quality<.36?1.16:quality<.6?1.56:2.35,Math.sqrt((use2d?1250000:2900000)/(W*H)));
+  scale=Math.min(dpr,quality<.17?1.16:quality<.29?1.54:quality<.6?1.92:2.35,Math.sqrt((use2d?1250000:2900000)/(W*H)));
   for(const cv of [canvas,airCanvas]){
     const w=Math.round(W*scale),h=Math.round(H*scale);
     if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
@@ -942,7 +1145,7 @@ function resolution(){
   }
   canvas.dataset.particles=total;
 }
-function heartWidth(){return Math.min(W*(mobile?.882:.447),size*(mobile?1.29:1.18))}
+function heartWidth(){return Math.min(W*(mobile?.882:.447),size*(mobile?1.195:1.18))}
 function heartCenter(){
   const f=ease(0,1,spread);
   return {x:cx-(mobile?0:.036*W)*f,y:cy+size*.5-size*(mobile?.028:.052)*f}
@@ -951,7 +1154,7 @@ function draw(){
   const pulse=musicPulse()*(1-ease(0,1,spread));
   const S=size*zoom*(1+.0045*pulse),{x:X,y:center}=heartCenter(),Y=center-.5*S;
   const width=heartWidth(),diameter=width/size,alt=.445,yaw=heartAngle;
-  const power=clamp((width/size)**1.65,.62,1.48)*(use2d?1.33:1.02)*clamp((use2d?.53:.16)/quality,1,1.88);
+  const power=clamp((width/size)**1.65,.62,1.48)*(use2d?1.33:1.02)*clamp((use2d?.53:.22)/quality,1,1.88);
   const g={diameter,alt,hc:cos(yaw),hs:sin(yaw),power,S,X,Y,ca:cos(rotation),sa:sin(rotation),fc:cos(time*.083),fs:sin(time*.083),
     sc:clamp(S/520,.41,2.1)*(1+.026*pulse),morph:spread};
   renderer(g);
@@ -984,7 +1187,7 @@ function parseCard(name,words){
 }
 if(fromURL.has('m'))card=parseCard(fromURL.get('to')||'',fromURL.get('m'))||defaults;
 function showLetter(delay){
-  dedication.textContent=(card.name?card.name+'，':'')+'圣诞快乐';
+  dedication.textContent='·  ✦  ·';
   letter.classList.remove('start');letter.textContent='';
 
   if(card.name){
@@ -1039,16 +1242,18 @@ function skipIntro(){
 $('skip').onclick=skipIntro;
 for(const event of ['pointerdown','touchstart','wheel','keydown','pointermove'])window.addEventListener(event,wake,{passive:true});
 let animation=0,previous=0,avg=0,samples=0,lastAdjust=0;
-const maxQuality=()=>use2d?(weak?.53:.86):weak?.32:innerWidth<780?.69:1;
+const maxQuality=()=>use2d?(weak?.32:.54):weak?.22:innerWidth<780?.34:1;
 function frame(now){
   if(document.hidden)return;
-  if(previous&&now-previous<(use2d||quality<.35?29:14)){animation=requestAnimationFrame(frame);return}
+  // Skip alternate 60 Hz ticks on smaller devices, but avoid halving a slow 40 Hz clock.
+  if(previous&&now-previous<(use2d||quality<.35?23:14)){animation=requestAnimationFrame(frame);return}
   const delta=previous?now-previous:16,dt=Math.min(.1,delta*.001);previous=now;
   time+=dt;
   if(intro<8){intro+=Math.min(.18,delta/1000);if(intro>=7.65&&!$('skip').hidden)setIntro()}
   if(!active.size){if(loose){heartAngle+=dt*velocity;heartAngle*=Math.exp(-1.29*dt)}else rotation+=dt*((reduced?0:.091)+velocity);velocity*=Math.exp(-4*dt)}
   zoom+=(targetZoom-zoom)*(1-Math.exp(-14*dt));
   advanceMorph(dt);
+  advanceOrbit(dt);
   syncCaption();
   if(!controlsHidden&&now-lastInteraction>11500&&intro>=7.65&&overlay.hidden&&!active.size){
     if(document.activeElement.closest('nav')&&lastInput!=='keyboard')document.activeElement.blur();
@@ -1062,7 +1267,7 @@ function frame(now){
     const mean=avg/samples;let q=quality;
     if(mean>43||(!use2d&&quality>.42&&mean>34))q=Math.max(use2d?.21:.095,quality*(mean>66?.53:.79));
     else if(mean<21&&time-lastAdjust>5&&!use2d)q=Math.min(maxQuality(),quality+.07);
-    if(q!==quality){quality=q;resolution();lastAdjust=time}
+    if(q!==quality&&(spread===0||spread===1)){quality=q;resolution();lastAdjust=time}
     $('lights').dataset.fps=Math.round(1000/mean);
     avg=samples=0;
   }
@@ -1139,7 +1344,7 @@ scene.addEventListener('wheel',e=>{e.preventDefault();targetZoom=clamp(targetZoo
 scene.addEventListener('gesturestart',e=>e.preventDefault());
 $('replay').onclick=()=>{
   intro=0;rotation=velocity=spread=0;targetZoom=zoom=1;loose=false;lastTap=null;sparks=[];
-  heartAngle=morphRate=0;
+  heartAngle=morphRate=orbitalTime=0;
   $('toggleHint').textContent='双击变爱心';hearts=[];setIntro();wake();showLetter(5.76);layout()
 };
 let toastTimer;
@@ -1266,7 +1471,10 @@ function resized(){clearTimeout(resizeTimer);resizeTimer=setTimeout(layout,60)}
 window.addEventListener('resize',resized);
 window.addEventListener('orientationchange',resized);
 if(window.ResizeObserver)new ResizeObserver(resized).observe(scene);
-showLetter(reduced?0:5.76);initRenderer();layout();setIntro();if(document.fonts)document.fonts.ready.then(layout);
+const openHeart=params.get('view')==='heart'||scene.hasAttribute('data-preview');
+showLetter(openHeart||reduced?0:5.76);initRenderer();layout();setIntro();
+if(openHeart){skipIntro();toggle();spread=1;advanceOrbit(0)}
+if(document.fonts)document.fonts.ready.then(layout);
 animation=requestAnimationFrame(frame);
 
 })();

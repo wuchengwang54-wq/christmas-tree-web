@@ -8,6 +8,7 @@ if (split < 0) throw new Error('Missing app initialization point');
 const code = [
   app.slice(0, split),
   read('src/scenery.js'),
+  read('src/orbit.js'),
   read('src/particles.js'),
   app.slice(split),
 ].join('\n');

@@ -27,7 +27,7 @@ function parseCard(name,words){
 }
 if(fromURL.has('m'))card=parseCard(fromURL.get('to')||'',fromURL.get('m'))||defaults;
 function showLetter(delay){
-  dedication.textContent=(card.name?card.name+'，':'')+'圣诞快乐';
+  dedication.textContent='·  ✦  ·';
   letter.classList.remove('start');letter.textContent='';
 
   if(card.name){
@@ -82,16 +82,18 @@ function skipIntro(){
 $('skip').onclick=skipIntro;
 for(const event of ['pointerdown','touchstart','wheel','keydown','pointermove'])window.addEventListener(event,wake,{passive:true});
 let animation=0,previous=0,avg=0,samples=0,lastAdjust=0;
-const maxQuality=()=>use2d?(weak?.53:.86):weak?.32:innerWidth<780?.69:1;
+const maxQuality=()=>use2d?(weak?.32:.54):weak?.22:innerWidth<780?.34:1;
 function frame(now){
   if(document.hidden)return;
-  if(previous&&now-previous<(use2d||quality<.35?29:14)){animation=requestAnimationFrame(frame);return}
+  // Skip alternate 60 Hz ticks on smaller devices, but avoid halving a slow 40 Hz clock.
+  if(previous&&now-previous<(use2d||quality<.35?23:14)){animation=requestAnimationFrame(frame);return}
   const delta=previous?now-previous:16,dt=Math.min(.1,delta*.001);previous=now;
   time+=dt;
   if(intro<8){intro+=Math.min(.18,delta/1000);if(intro>=7.65&&!$('skip').hidden)setIntro()}
   if(!active.size){if(loose){heartAngle+=dt*velocity;heartAngle*=Math.exp(-1.29*dt)}else rotation+=dt*((reduced?0:.091)+velocity);velocity*=Math.exp(-4*dt)}
   zoom+=(targetZoom-zoom)*(1-Math.exp(-14*dt));
   advanceMorph(dt);
+  advanceOrbit(dt);
   syncCaption();
   if(!controlsHidden&&now-lastInteraction>11500&&intro>=7.65&&overlay.hidden&&!active.size){
     if(document.activeElement.closest('nav')&&lastInput!=='keyboard')document.activeElement.blur();
@@ -105,7 +107,7 @@ function frame(now){
     const mean=avg/samples;let q=quality;
     if(mean>43||(!use2d&&quality>.42&&mean>34))q=Math.max(use2d?.21:.095,quality*(mean>66?.53:.79));
     else if(mean<21&&time-lastAdjust>5&&!use2d)q=Math.min(maxQuality(),quality+.07);
-    if(q!==quality){quality=q;resolution();lastAdjust=time}
+    if(q!==quality&&(spread===0||spread===1)){quality=q;resolution();lastAdjust=time}
     $('lights').dataset.fps=Math.round(1000/mean);
     avg=samples=0;
   }
@@ -182,7 +184,7 @@ scene.addEventListener('wheel',e=>{e.preventDefault();targetZoom=clamp(targetZoo
 scene.addEventListener('gesturestart',e=>e.preventDefault());
 $('replay').onclick=()=>{
   intro=0;rotation=velocity=spread=0;targetZoom=zoom=1;loose=false;lastTap=null;sparks=[];
-  heartAngle=morphRate=0;
+  heartAngle=morphRate=orbitalTime=0;
   $('toggleHint').textContent='双击变爱心';hearts=[];setIntro();wake();showLetter(5.76);layout()
 };
 let toastTimer;
@@ -309,5 +311,8 @@ function resized(){clearTimeout(resizeTimer);resizeTimer=setTimeout(layout,60)}
 window.addEventListener('resize',resized);
 window.addEventListener('orientationchange',resized);
 if(window.ResizeObserver)new ResizeObserver(resized).observe(scene);
-showLetter(reduced?0:5.76);initRenderer();layout();setIntro();if(document.fonts)document.fonts.ready.then(layout);
+const openHeart=params.get('view')==='heart'||scene.hasAttribute('data-preview');
+showLetter(openHeart||reduced?0:5.76);initRenderer();layout();setIntro();
+if(openHeart){skipIntro();toggle();spread=1;advanceOrbit(0)}
+if(document.fonts)document.fonts.ready.then(layout);
 animation=requestAnimationFrame(frame);

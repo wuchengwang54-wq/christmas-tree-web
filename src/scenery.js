@@ -7,9 +7,9 @@ const palette=['#ff749f','#ff9dbc','#ffbad1','#ffd1e1','#ffe3ee','#fff6fb','#ffe
 const rgb=palette.map(s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255));
 const R=randomSource(1225),jitter=()=>R()+R()+R()-1.5;
 const HEART=-.079,GROUND=1.111;
-const WOOD=0,TIPS=1,RIBBON=2,CROWN=3,DISK=4,STARS=5,UP=6,HAZE=7,LOVE=8;
+const WOOD=0,TIPS=1,RIBBON=2,CROWN=3,DISK=4,STARS=5,UP=6,HAZE=7,ORBIT=8;
 const STRIDE=14;
-const populations=[90000,25000,18000,5000,40000,2000,1200,1450,147350];
+const populations=[90000,25000,18000,5000,40000,2000,1200,1450,24000];
 // Each tier has a distinct fan of leaders. Twigs follow the leaders' lateral sweep.
 const skirts=[.083,.17,.266,.366,.474,.586,.706,.833,.964];
 const leaders=skirts.map((h,l)=>{
@@ -36,27 +36,29 @@ function silhouette(t){
 const hr=randomSource(21425),noise=()=>hr()+hr()+hr()-1.5;
 function destination(d,j,k){
   if(k===DISK||k===UP)return;
-  // Nested shells, uneven luminous filaments and a loose halo of drifting stars.
-  const layer=hr(),side=hr()<.5?1:-1;
-  let t=hr(),r=Math.sqrt(hr()),depth=hr()*2-1,energy=.37;
-  if(k===CROWN)t*=.38;
-  if(k===RIBBON||layer<.092){
-    r=1+noise()*(hr()<.35?.009:.047);
-    depth*=.17;energy=.43;
-  }else if(layer<.39){
-    r=Math.sqrt(1-depth*depth);
-    depth=Math.sign(depth);energy=.395;
+  // Rose silk. Sample the folds once, keeping every point still after the morph.
+  const layer=hr()*.812,side=hr()<.5?1:-1;
+  let t=hr(),r=Math.sqrt(hr()),depth=hr()*2-1,energy=.32;
+  if(layer<.29){
+    r=.94+.055*hr()+noise()*(.016+.12*hr()**3);
+    depth*=.56;energy=.429;
   }else if(layer<.46){
-    const b=hr();
-    r=.69+.21*sin(4.5*t+side*1.7+b*.39)+.034*noise();
-    depth=.95;energy=.39;
-  }else if(layer<.514){
-    r=1.01+.31*hr()**2;depth*=.44;energy=.34;
+    // Offset strands turn towards the cleft, then taper into the lower cusp.
+    const strand=Math.floor(hr()*6),v=strand/5;
+    const fold=sin(Math.PI*t);
+    r=.945-fold*(.07+.26*v+.057*sin(t*5+side*.91+v*2))
+      +noise()*(.012+.051*hr()**2);
+    depth=.62+.29*v;energy=.358;
+  }else if(layer<.54){
+    r=1+.29*hr()**2;depth*=.48;energy=.36;
+  }else{
+    r=hr()**.36;energy=.245;
   }
   const [x,y]=silhouette(t);
-  const z=.253*Math.sqrt(Math.max(.018,1-r*r))*depth;
+  const z=.244*Math.sqrt(Math.max(.016,1-r*r))*depth;
   d[j+10]=x*side*r;d[j+11]=y*r;d[j+12]=z;
-  d[j+13]=energy*(.24+1.99*hr()**3);
+
+  d[j+13]=energy*(.24+3.25*hr()**4);
 }
 // Pair height quantiles without reordering the render buffer. A prefix of the
 // buffer must still span the whole figure when the device lowers quality.
@@ -143,13 +145,6 @@ function makeField(kind,n){
       lum=p<.55?.53:.22;style=0;
       if(v>.988){style=1;r=10+R()*22;lum=.97;col=5}
       if(q<.044){style=2;r=10+16*v;col=7;lum=.06}
-    }else if(kind===LOVE){
-      u=R()**.65;
-      const radius=.411*u*Math.sqrt(R());
-      x=radius*sin(a);z=radius*cos(a);y=u;lum=0;col=0;
-      r=1.62+2.54*q*q;
-      if(v<.005){style=1;r=10+21*q}
-      else if(v<.019){style=2;r=26+55*q}
     }else if(kind===DISK){
       // A thin orbital edge, a pair of spiral arms and loose dust on a tilted plane.
       let radius=.012+.765*pow(v,1.17),angle=a;
@@ -182,7 +177,7 @@ function makeField(kind,n){
   if(kind!==DISK&&kind!==UP&&kind!==CROWN)pairHeights(data,n);
   for(let j=0;j<data.length;j+=STRIDE){
     if(data[j+8]===1)data[j+13]=1.12;
-    if(data[j+8]===2)data[j+13]=.049;
+    if(data[j+8]===2)data[j+13]=.032;
   }
   return {kind,n,data}
 }
@@ -228,12 +223,12 @@ function celebration(c,g){
   if(reduced)return;
   const X=g.X,Y=g.Y+g.S*g.alt,D=g.S*g.diameter;
   if(g.morph>.88){
-    for(let i=0;i<13;i++){
+    for(let i=0;i<8;i++){
       const t=(time*.216+i*.38197)%1,a=i*2.399;
       const x=X+D*((i%2?1:-1)*(.25+.26*sin(a)**2)+.05*sin(a+t*5));
       const y=Y+D*(.44-.99*t);
       const w=(.008+.012*cos(a)**2)*D;
-      c.globalAlpha=.73*sin(Math.PI*t)**2*ease(.88,1,spread);
+      c.globalAlpha=.52*sin(Math.PI*t)**2*ease(.88,1,spread);
       c.strokeStyle='#ff93bb';c.lineWidth=1.24*g.sc;
       c.beginPath();c.moveTo(x,y+w);
       for(const side of [1,-1]){
@@ -265,7 +260,7 @@ function sprite(c,x,y,r,col,alpha,k=0){
 function atmosphere(c,g){
   const {X,Y,S,sc}=g;
   c.globalCompositeOperation='lighter';
-  const n=Math.round((use2d?.66:1)*Math.min(2710,677+W*H/472)*(.50+.50*quality));
+  const n=Math.round((use2d?.32:weak?.56:mobile?.76:1)*Math.min(2710,677+W*H/472)*(.50+.50*quality));
   const sf=clamp(Math.min(W,H)/705,.74,1.45);
   for(let i=0;i<n;i++){
     const f=snow[i],p=f.p,t=time*(reduced?.21:1),k=f.d;
@@ -273,7 +268,7 @@ function atmosphere(c,g){
     const y=(f.y*(H+80)+f.speed*t)%(H+80)-40;
     const near=Math.abs(x-X)<.47*S&&y>Y&&y<Y+S;
     let alpha=(.67+.29*sin(p+time*1.29))*[.68,.95,.98,.65][k];
-    if(near)alpha*=.55;
+    if(near)alpha*=.55-.25*spread;
     const inText=mobile?y>H*.692&&y<H*.88:y>H*.21&&y<H*.72&&x>W*.54;
     if(inText)alpha*=.33;
     if(f.crystal){
@@ -288,7 +283,7 @@ function atmosphere(c,g){
   const orbit=ease(.24,1.79,intro);
   if(orbit>0){
     c.save();c.translate(X,floorY);
-    for(let k=0;k<3;k++){
+    for(let k=0;k<(use2d?2:3);k++){
       const rx=S*[.548,.447,.32][k]*orbit,ry=rx*.166;
       const angle=time*(k===0?.16:-.24)+[.36,3.68,1.98][k];
       const path=(r,h,start,end)=>{
@@ -296,13 +291,13 @@ function atmosphere(c,g){
       };
       c.lineWidth=sc*.88;c.strokeStyle='#ffc0dc';c.globalAlpha=.14*orbit;
       path(rx,ry,0,TAU);
-      const tail=1.93;
-      for(let j=0;j<19;j++){
-        const start=angle-(j+1)*tail/19;
-        c.globalAlpha=.68*orbit*(1-j/19);c.lineWidth=sc*1.19;
-        path(rx,ry,start,start+tail/19+.001);
-        c.globalAlpha=.08*orbit*(1-j/19);c.lineWidth=sc*5;
-        path(rx,ry,start,start+tail/19+.001);
+      const tail=1.93,segments=use2d?8:weak?12:19;
+      for(let j=0;j<segments;j++){
+        const start=angle-(j+1)*tail/segments;
+        c.globalAlpha=.68*orbit*(1-j/segments);c.lineWidth=sc*1.19;
+        path(rx,ry,start,start+tail/segments+.001);
+        c.globalAlpha=.08*orbit*(1-j/segments);c.lineWidth=sc*5;
+        path(rx,ry,start,start+tail/segments+.001);
       }
       sprite(c,cos(angle)*rx,sin(angle)*ry,22*sc,5,.89*orbit,1);
     }
@@ -339,6 +334,22 @@ function atmosphere(c,g){
   sprite(c,X,Y-.012*S,sc*16,5,shine*.92,1);
   sprite(c,X+.049*S,cy-.038*S,sc*21,5,shine*(.59+.41*sin(time*2)),1);
   sprite(c,X,cy,.45*S,3,.71*(1-ease(5.72,6.43,intro))*ease(5.38,5.72,intro),2);
+  if(spread>.74){
+    // A few pinpricks of light in the folds. Never trace the outline.
+    const D=S*g.diameter;
+    for(let i=0;i<7;i++){
+      const f=Math.max(0,cos(time*(.96+.092*i)+i*4.8))**9;
+      if(f<.018)continue;
+      const pt=silhouette([.135,.25,.408,.738,.614,.902,.304][i]);
+      const px=pt[0]*(i%2?.966:-.947),py=pt[1]*.958;
+      const dx=px*g.hc+.07*g.hs,dz=.07*g.hc-px*g.hs;
+      const alpha=f*ease(.74,1,spread)*ease(-.14,.07,dz);
+      const ax=X+D*dx,ay=Y+S*g.alt+D*(py+.057*dz);
+      sprite(c,ax,ay,D*.123,1,.27*alpha,2);
+      sprite(c,ax,ay,D*.075,5,.96*alpha,1)
+    }
+  }
+  orbitLights(c,g);
   celebration(c,g);
   for(let i=sparks.length-1;i>=0;i--){
     const p=sparks[i],f=(time-p.t)/p.d;if(f>=1){sparks.splice(i,1);continue}

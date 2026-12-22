@@ -14,14 +14,17 @@ uniform vec4 spin;   // tree and disk
 uniform int kind;
 varying mediump vec3 tint;
 varying mediump float shape;
+${orbitVertex}
 void main(){
   float x=pos.x, y=pos.y, z=pos.z, phase=colorPhase.w, t=anim.x, start=anim.y;
   float u=styleU.y, s=anim.z, light=1.;
   shape=styleU.x;
+  if(kind==8){orbitParticle(s,t);return;}
   float wave=.5+.5*sin(t*(1.5+phase*.55)+phase*7.);
   float pulse=.63+.53*wave;
   if(shape>.5 && shape<1.5)pulse=.065+1.31*wave*wave*wave*wave;
   vec2 axis=spin.xy;
+  if(s<1.||kind==4||kind==6){
   if(kind==4){
     axis=spin.zw;
     float f=smoothstep(.08+u*.99,.62+u*1.67,start);
@@ -57,26 +60,26 @@ void main(){
     }
   }
   tint=colorPhase.rgb*light*pulse;
+  }else{tint=vec3(0.);}
   float radius=pos.w;
   if(kind!=4&&kind!=6){
     if(s>0.){
-      float f=smoothstep(0.,1.,clamp(s*1.2-.2*fract(phase*3.6),0.,1.));
+      float f=s>=1.?1.:smoothstep(0.,1.,clamp(s*1.2-.2*fract(phase*3.6),0.,1.));
       float arc=4.*f*(1.-f);
       vec3 h=heart.xyz;
       float hz=h.z*heartView.x-h.x*heartView.y;
       vec2 target=vec2(h.x*heartView.x+h.z*heartView.y,h.y+hz*.057)*heartView.z;
       target.y+=heartView.w;
+      if(s>=1.){x=target.x;y=target.y;}else{
       x=mix(x,target.x,f)+arc*(.118*target.x+.029*cos(phase));
       y=mix(y,target.y,f)-arc*(.011+.027*sin(phase));
-      float shine=.5+.5*sin(phase*6.+h.y*14.+t*1.8);
-      float streak=pow(max(0.,cos(13.*length(h.xy)+3.7*h.x+t*1.94)),6.);
-      float hot=clamp(.12+.43*shine+.34*streak+.45*hz,0.,1.);
-      vec3 pink=mix(vec3(1.,.14,.39),vec3(1.,.763,.895),hot);
-      if(shape>.5&&shape<1.5)pink=vec3(1.,.733,.871);
-      float lit=(.86+hz*1.42)*(.84+streak*.53);
-      vec3 love=pink*heart.w*lit*pulse*power;
-      tint=mix(tint,love,kind==8?f*f:f);
-      if(shape<.5)radius=mix(radius,1.94+2.43*fract(phase*9.4),f);
+      }
+      float hot=clamp(.24+hz*1.7+.21*(h.x-h.y)+.34*fract(phase*7.),0.,1.);
+      vec3 pink=mix(vec3(1.,.082,.31),vec3(1.,.67,.81),hot);
+      if(shape>.5&&shape<1.5)pink=vec3(1.,.846,.71);
+      vec3 love=pink*heart.w*(.94+hz*1.3)*pulse*power;
+      tint=mix(tint,love,f);
+      if(shape<.5)radius=mix(radius,1.84+2.55*fract(phase*9.4),f);
     }
   }
   if(shape>1.5)tint*=clip.w*clip.w;
@@ -106,11 +109,14 @@ const weak=(navigator.hardwareConcurrency||6)<=4||(navigator.deviceMemory||6)<=3
 let renderer,use2d=false,quality=1,scale=1,field=[],air;
 function density(kind){
   const q=quality;
-  if(use2d)return [ .087,.097,.158,.095,.104,.25,.14,.15,.069 ][kind]*q;
+  if(use2d)return [ .087,.097,.158,.095,.104,.25,.14,.15,.083 ][kind]*q;
   return Math.min(1,kind===STARS||kind===RIBBON?q**.82:q);
 }
 function allocate(){
-  field=populations.map((n,k)=>makeField(k,Math.ceil(n*density(k))));
+  field=populations.map((n,k)=>{
+    const count=Math.ceil(n*density(k));
+    return k===ORBIT?makeOrbit(count):makeField(k,count)
+  });
 }
 function gain(kind){
   return Math.min(2.86,Math.pow(populations[kind]/field[kind].count,.423));
@@ -128,12 +134,15 @@ function gpu(canvas){
   gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
   const loc={};
   for(const name of ['kind','camera','clip','spin','anim','heartView','power'])loc[name]=gl.getUniformLocation(program,name);
+  loc.tracks=gl.getUniformLocation(program,'tracks[0]');
   const attrs=['pos','colorPhase','styleU','heart'].map(s=>gl.getAttribLocation(program,s));
   for(const attr of attrs)gl.enableVertexAttribArray(attr);
   allocate();
   for(const f of field){
     f.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,f.buffer);
     gl.bufferData(gl.ARRAY_BUFFER,f.data,gl.STATIC_DRAW);
+    // The fallback builds a separate, much smaller field if the context is lost.
+    f.data=null;
   }
   if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL initialization failed');
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()},{once:true});
@@ -143,9 +152,10 @@ function gpu(canvas){
     gl.uniform3f(loc.anim,time,intro,g.morph);
     gl.uniform4f(loc.heartView,g.hc,g.hs,g.diameter,g.alt);
     gl.uniform1f(loc.power,g.power);
+    gl.uniform2fv(loc.tracks,tracks);
     gl.uniform4f(loc.spin,g.ca,g.sa,g.fc,g.fs);
     for(const f of field){
-      if(f.kind===LOVE&&g.morph===0)continue;
+      if((f.kind===ORBIT&&g.morph<=.24)||(f.kind===UP&&g.morph===1))continue;
       gl.uniform1i(loc.kind,f.kind);
       gl.uniform4f(loc.clip,2/W,-2/H,scale,gain(f.kind));
       gl.bindBuffer(gl.ARRAY_BUFFER,f.buffer);
@@ -155,7 +165,27 @@ function gpu(canvas){
   };
 }
 // Same parametric geometry for browsers with disabled or lost GPU contexts.
+// A small atlas turns each Canvas draw into a varied spray of fine particles.
+// The WebGL path still renders every point individually.
+function dustAtlas(){
+  const rnd=randomSource(165);
+  return [0,1,2,3,4,5,6,7].reduce((groups,col)=>{
+    groups[col]=Array.from({length:5},()=>{
+      const img=document.createElement('canvas');img.width=img.height=56;
+      const c=img.getContext('2d');
+      c.globalCompositeOperation='lighter';
+      sprite(c,28,28,15,col,.95);
+      for(let i=0;i<10;i++){
+        const a=rnd()*TAU,r=3+19*Math.sqrt(rnd());
+        sprite(c,28+r*cos(a),28+r*sin(a),4+6*rnd(),i%5?col:1,.49+.51*rnd());
+      }
+      return img
+    });
+    return groups
+  },{})
+}
 function cpu(canvas){
+  const atlas=dustAtlas();
   const c=canvas.getContext('2d');
   for(const f of field){
     f.colors=new Uint8Array(f.n);
@@ -165,13 +195,30 @@ function cpu(canvas){
       f.colors[i]=green>blue?6:green<.43?7:green<.55?0:green<.68?1:green<.79?2:green<.86?3:green<.93?4:5;
     }
   }
+  // Freeze only the quiet dust layer. Stars and the galaxy still animate.
+  const dust=document.createElement('canvas'),dc=dust.getContext('2d');
+  let stamp='';
   return function render2D(g){
     const {X,Y,S,sc,morph:s}=g;
     c.setTransform(scale,0,0,scale,0,0);c.clearRect(0,0,W,H);c.globalCompositeOperation='lighter';
+    const steady=s===1&&Math.abs(heartAngle)<.0005&&Math.abs(zoom-targetZoom)<.0005&&!active.size;
+    const key=steady?[W,H,scale,quality,targetZoom,X,Math.round(Y),g.alt].join('/'):'';
+    const reuse=steady&&stamp===key;
+    stamp=key;
+    if(steady&&!reuse){
+      dust.width=canvas.width;dust.height=canvas.height;
+      dc.setTransform(scale,0,0,scale,0,0);dc.globalCompositeOperation='lighter';
+    }
     for(const f of field){
+      if(f.kind===ORBIT){
+        if(s>.24)orbitDust(c,g,f,gain(ORBIT),atlas);
+        continue
+      }
+      const cache=steady&&f.kind!==DISK&&f.kind!==STARS;
+      if((reuse&&cache)||(s===1&&f.kind===UP))continue;
       const d=f.data,k=f.kind,ca=k===DISK?g.fc:g.ca,sa=k===DISK?g.fs:g.sa;
       const m=gain(k);
-      if((k===LOVE&&!s)||(k===CROWN&&intro<5.22)||(k===RIBBON&&intro<3.63))continue;
+      if((k===CROWN&&intro<5.22)||(k===RIBBON&&intro<3.63))continue;
       for(let i=0;i<f.count;i++){
         const j=i*STRIDE,phase=d[j+7],style=d[j+8],u=d[j+9];
         const wave=.5+.5*sin(time*(1.5+phase*.55)+phase*7);
@@ -206,27 +253,39 @@ function cpu(canvas){
             y+=((hy+.057*z2)*g.diameter+g.alt-y)*a-arc*(.011+.027*sin(phase));
             const glow=d[j+13]*(.86+z2*1.42)*g.power;
             const p=style===1?.065+1.31*wave**4:.63+.53*wave;
-            lum+=(glow*p-lum)*(k===LOVE?a*a:a);
-            if(a>.35)col=style===1?4:phase<3.7?7:phase<5?0:2;
+            lum+=(glow*p-lum)*(a);
+            if(a>.35)col=style===1?6:phase<2.8?7:phase<4.4?0:phase<5.4?1:2;
             if(style===0)radius+=(2.24+2.75*(phase*9.4%1)-radius)*a;
           }
         }
         const sizePx=radius*sc*(style===0?m*.89:style===1?.76:1);
-        sprite(c,X+S*x,Y+S*y,sizePx,col,lum*(style===2?m*2.2:1.47),style)
+        const out=cache?dc:c,px=X+S*x,py=Y+S*y;
+        if(s>.56&&style===0&&k!==DISK&&k!==UP&&atlas[col]){
+          const fade=ease(.56,.88,s);
+          const span=sizePx*2.49;
+          out.globalAlpha=Math.min(1,lum*.91*fade);
+          out.drawImage(atlas[col][i%5],px-span*.5,py-span*.5,span,span);
+          if(fade===1)continue;
+          lum*=1-fade;
+        }
+        sprite(out,px,py,sizePx,col,lum*(style===2?m*1.85:1.47),style)
       }
+    }
+    if(steady){
+      c.globalAlpha=1;c.setTransform(1,0,0,1,0,0);c.drawImage(dust,0,0)
     }
   }
 }
 function fallback(){
   if(use2d)return;
   const old=$('lights'),canvas=old.cloneNode(false);old.parentNode.replaceChild(canvas,old);
-  use2d=true;quality=weak?.53:.86;
+  use2d=true;quality=weak?.32:.54;
   allocate();
   renderer=cpu(canvas);canvas.dataset.renderer='canvas2d';resolution();
 }
 function initRenderer(){
   air=$('sky').getContext('2d');
-  quality=weak?.32:innerWidth<780?.69:1;
+  quality=weak?.22:innerWidth<780?.34:1;
   try{
     if(params.get('render')==='2d'){fallback();return}
     renderer=gpu($('lights'));$('lights').dataset.renderer='webgl';
@@ -234,7 +293,7 @@ function initRenderer(){
 }
 function resolution(){
   const canvas=$('lights'),airCanvas=$('sky');if(!W||!H)return;
-  scale=Math.min(dpr,quality<.36?1.16:quality<.6?1.56:2.35,Math.sqrt((use2d?1250000:2900000)/(W*H)));
+  scale=Math.min(dpr,quality<.17?1.16:quality<.29?1.54:quality<.6?1.92:2.35,Math.sqrt((use2d?1250000:2900000)/(W*H)));
   for(const cv of [canvas,airCanvas]){
     const w=Math.round(W*scale),h=Math.round(H*scale);
     if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
@@ -246,7 +305,7 @@ function resolution(){
   }
   canvas.dataset.particles=total;
 }
-function heartWidth(){return Math.min(W*(mobile?.882:.447),size*(mobile?1.29:1.18))}
+function heartWidth(){return Math.min(W*(mobile?.882:.447),size*(mobile?1.195:1.18))}
 function heartCenter(){
   const f=ease(0,1,spread);
   return {x:cx-(mobile?0:.036*W)*f,y:cy+size*.5-size*(mobile?.028:.052)*f}
@@ -255,7 +314,7 @@ function draw(){
   const pulse=musicPulse()*(1-ease(0,1,spread));
   const S=size*zoom*(1+.0045*pulse),{x:X,y:center}=heartCenter(),Y=center-.5*S;
   const width=heartWidth(),diameter=width/size,alt=.445,yaw=heartAngle;
-  const power=clamp((width/size)**1.65,.62,1.48)*(use2d?1.33:1.02)*clamp((use2d?.53:.16)/quality,1,1.88);
+  const power=clamp((width/size)**1.65,.62,1.48)*(use2d?1.33:1.02)*clamp((use2d?.53:.22)/quality,1,1.88);
   const g={diameter,alt,hc:cos(yaw),hs:sin(yaw),power,S,X,Y,ca:cos(rotation),sa:sin(rotation),fc:cos(time*.083),fs:sin(time*.083),
     sc:clamp(S/520,.41,2.1)*(1+.026*pulse),morph:spread};
   renderer(g);
