@@ -6,14 +6,8 @@ const reduced=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 let W,H,dpr,mobile,cx,cy,size,rotation=0,velocity=0,zoom=1,targetZoom=1,spread=0,loose=false,time=0,intro=reduced?9:0;
 const defaults={name:'张欣宜',lines:['愿所有美好如期而至，','愿你的生活永远闪闪发光。','圣诞快乐，岁岁欢愉。']};
 let card=defaults;
-let heartAngle=0,morphRate=0,safeHeight=1,safeTop=0,pressTimer=0,blowing=false;
-const morphSeconds=1.87;
-function advanceMotion(dt){
-  advanceMorph(dt);
-  // The stars start drifting as the branches open, and are at full speed before arrival.
-  orbit+=dt*(reduced?.25:1)*(1-ease(.07,.83,spread));
-  if(spread>0)breeze.advance(dt,.3+.7*ease(.1,.68,spread))
-}
+let heartAngle=0,morphRate=0;
+const morphSeconds=1.84;
 function advanceMorph(dt){
   const direction=loose?1:-1;
   const speed=direction/(reduced?.35:morphSeconds);
@@ -53,7 +47,6 @@ function layout(){
   mobile=W/H<.94;dpr=window.devicePixelRatio||1;
   const css=getComputedStyle(document.body),top=parseFloat(css.paddingTop)||0;
   const h=H-top-(parseFloat(css.paddingBottom)||0);
-  safeHeight=h;safeTop=top;
   const right=mobile?W*.50:W*.738;
   const fs=mobile?Math.min(W*.138,h*.074):Math.min(W*.072,h*.126);
   place($('title'),right,top+h*(mobile?.078:.237),fs);
@@ -92,18 +85,13 @@ let animation=0,previous=0,avg=0,samples=0,lastAdjust=0;
 const maxQuality=()=>use2d?(weak?.53:.86):weak?.32:innerWidth<780?.69:1;
 function frame(now){
   if(document.hidden)return;
-  if(layoutPending){layoutPending=false;layout()}
   if(previous&&now-previous<(use2d||quality<.35?29:14)){animation=requestAnimationFrame(frame);return}
   const delta=previous?now-previous:16,dt=Math.min(.1,delta*.001);previous=now;
   time+=dt;
   if(intro<8){intro+=Math.min(.18,delta/1000);if(intro>=7.65&&!$('skip').hidden)setIntro()}
-  if(!active.size){
-    if(loose&&spread===1){heartAngle+=dt*velocity;heartAngle*=Math.exp(-1.29*dt)}
-    if(spread<.72)rotation+=dt*((reduced?0:.091)+velocity)*(1-ease(.0,.72,spread));
-    velocity*=Math.exp(-4*dt)
-  }
+  if(!active.size){if(loose){heartAngle+=dt*velocity;heartAngle*=Math.exp(-1.29*dt)}else rotation+=dt*((reduced?0:.091)+velocity);velocity*=Math.exp(-4*dt)}
   zoom+=(targetZoom-zoom)*(1-Math.exp(-14*dt));
-  advanceMotion(dt);
+  advanceMorph(dt);
   syncCaption();
   if(!controlsHidden&&now-lastInteraction>11500&&intro>=7.65&&overlay.hidden&&!active.size){
     if(document.activeElement.closest('nav')&&lastInput!=='keyboard')document.activeElement.blur();
@@ -117,7 +105,7 @@ function frame(now){
     const mean=avg/samples;let q=quality;
     if(mean>43||(!use2d&&quality>.42&&mean>34))q=Math.max(use2d?.21:.095,quality*(mean>66?.53:.79));
     else if(mean<21&&time-lastAdjust>5&&!use2d)q=Math.min(maxQuality(),quality+.07);
-    if(q!==quality&&(spread===0||spread===1)){quality=q;resolution();lastAdjust=time}
+    if(q!==quality){quality=q;resolution();lastAdjust=time}
     $('lights').dataset.fps=Math.round(1000/mean);
     avg=samples=0;
   }
@@ -127,33 +115,16 @@ const active=new Map();let lastTap=null,gesture=null;
 function distance(){
   const p=Array.from(active.values());return Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)
 }
-function stopWind(){
-  clearTimeout(pressTimer);blowing=false;breeze.release()
-}
-function pushWind(x,y,dx){
-  const box=heartBox(),unit=1504/(box.D*zoom);
-  breeze.blow((x-box.x)*unit,(y-box.y)*unit,dx)
-}
 function down(id,x,y){
-  stopWind();
   active.set(id,{x,y});
   if(active.size===1){gesture={x,y,at:performance.now(),moved:false};velocity=0}
   else{gesture.moved=true;gesture.dist=Math.max(1,distance());gesture.z=targetZoom;lastTap=null}
-  if(active.size===1&&loose&&spread===1){
-    pressTimer=setTimeout(()=>{
-      if(active.size===1&&!gesture.moved&&loose&&spread===1){
-        blowing=true;gesture.moved=true;lastTap=null;pushWind(x,y,0)
-      }
-    },360)
-  }
 }
 function move(id,x,y){
   if(!active.has(id))return;
   const old=active.get(id);active.set(id,{x,y});
   if(active.size>1){targetZoom=clamp(gesture.z*distance()/gesture.dist,.58,1.55);return}
-  if(blowing){pushWind(x,y,x-old.x);return}
-  if(Math.hypot(x-gesture.x,y-gesture.y)>7){gesture.moved=true;clearTimeout(pressTimer)}
-  if(spread>0&&spread<1)return;
+  if(Math.hypot(x-gesture.x,y-gesture.y)>7)gesture.moved=true;
   if(gesture.moved){
     const angle=(x-old.x)*4.5/size;if(loose)heartAngle+=angle;else rotation+=angle;velocity=clamp(angle*34,-3,3)
   }
@@ -161,27 +132,21 @@ function move(id,x,y){
 function toggle(){
   lastTap=null;loose=!loose;velocity=0;targetZoom=1;
   sparks=[];hearts=[];
-  stopWind();
-  // Retain the correspondence on an interruption. Only rematch at a stable endpoint.
-  if((spread===0&&loose)||(spread===1&&!loose)){
-    if(spread===0)heartAngle=0;
-    breeze.anchor(spread===0);planFlight()
-  }
+  if(spread===0)heartAngle=0;
   $('toggleHint').textContent=loose?'双击还原':'双击变爱心';
   skipIntro()
 }
 function up(id,x,y,cancel){
-  if(!active.has(id))return;active.delete(id);stopWind();
+  if(!active.has(id))return;active.delete(id);
   const now=performance.now();
   if(cancel||gesture.moved||now-gesture.at>420||Math.hypot(x-gesture.x,y-gesture.y)>10)return;
   const S=size*zoom,u=(y-cy-size*.5)/S+.5;
   const width=heartWidth()*zoom;
   const {x:hx,y:hy}=heartCenter();
-  const box=heartBox(),px=Math.abs(x-hx)/(box.D*zoom),py=(y-box.y)/(box.D*zoom);
-  const inHeart=(px<.29&&py>-.355&&py<.24)||(py>=.20&&py<.39&&px<.49);
+  const inHeart=Math.hypot((x-hx)/width,(y-hy)/width)<.59;
   const crown=Math.hypot(x-cx,(u-HEART)*S)<Math.max(25,S*.085);
   const treeHit=crown||(u>-.2&&u<1.17&&Math.abs(x-cx)<S*(.16+.4*Math.max(0,u)));
-  const hit=(spread>0&&inHeart)||(spread<1&&treeHit);
+  const hit=loose||spread>.1?inHeart||spread<1&&treeHit:treeHit;
   if(intro<7.65)skipIntro();
   if(lastTap&&now-lastTap.at<365&&Math.hypot(lastTap.x-x,lastTap.y-y)<42&&lastTap.hit&&hit){
     lastTap=null;toggle();return
@@ -217,7 +182,7 @@ scene.addEventListener('wheel',e=>{e.preventDefault();targetZoom=clamp(targetZoo
 scene.addEventListener('gesturestart',e=>e.preventDefault());
 $('replay').onclick=()=>{
   intro=0;rotation=velocity=spread=0;targetZoom=zoom=1;loose=false;lastTap=null;sparks=[];
-  heartAngle=morphRate=orbit=0;stopWind();breeze.rewind();
+  heartAngle=morphRate=0;
   $('toggleHint').textContent='双击变爱心';hearts=[];setIntro();wake();showLetter(5.76);layout()
 };
 let toastTimer;
@@ -264,7 +229,7 @@ document.addEventListener('keydown',e=>{
   if(e.target.closest('button'))return;
   if(e.key==='Escape')skipIntro();
   if(e.key===' '){toggle();e.preventDefault()}
-  if((spread===0||spread===1)&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){const angle=e.key==='ArrowLeft'?-.26:.26;if(loose)heartAngle+=angle;else rotation+=angle}
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const angle=e.key==='ArrowLeft'?-.26:.26;if(loose)heartAngle+=angle;else rotation+=angle}
   if(e.key==='+'||e.key==='-')targetZoom=clamp(targetZoom+(e.key==='+'?.1:-.1),.58,1.55)
 });
 // A quiet music-box arrangement of Silent Night, synthesized only on user input.
@@ -331,7 +296,6 @@ $('music').onclick=async()=>{
   }catch(e){musicState(false);toast(e.name==='NotSupportedError'?'当前浏览器不支持此音频，动画可以继续观看':'当前浏览器未开启声音，可再次点按音符')}
 };
 document.addEventListener('visibilitychange',()=>{
-  stopWind();lastTap=null;
   cancelAnimationFrame(animation);active.clear();previous=0;clearTimeout(timer);
   if(document.hidden){if(playing){if(recording)recording.pause();else audio.suspend().catch(()=>{})}}
   else{
@@ -340,9 +304,8 @@ document.addEventListener('visibilitychange',()=>{
     animation=requestAnimationFrame(frame);
   }
 });
-let layoutPending=false;
-// Reflow once before the very next render, including during a gesture or a slow software frame.
-function resized(){layoutPending=true}
+let resizeTimer;
+function resized(){clearTimeout(resizeTimer);resizeTimer=setTimeout(layout,60)}
 window.addEventListener('resize',resized);
 window.addEventListener('orientationchange',resized);
 if(window.ResizeObserver)new ResizeObserver(resized).observe(scene);
